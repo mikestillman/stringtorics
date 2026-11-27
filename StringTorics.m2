@@ -47,7 +47,8 @@ export {
     ---------------------------------------------------------------------------
     "boundedLatticePoints",
     "latticePointsNormaliz",
-    -- options for these
+    "coneInteriorLatticePoint",
+    -- options for (some of) these
     "Bound",
     "NodeLimit",
     
@@ -349,7 +350,11 @@ ReverseDictionary = value Core#"private dictionary"#"ReverseDictionary";
 -- The code is in MyPolyhedra.m2 (currently).
 protect Bound
 protect NodeLimit
-importFrom_"Core" { "rawGVInvariants", "raw", "rawLatticePoints", "rawLatticePointsNormaliz" }
+importFrom_"Core" { "rawGVInvariants", "raw",
+    "rawLatticePoints", "rawLatticePointsNormaliz",
+    "rawConeInteriorPoint", "rawFourierMotzkin",
+    "checkHeft", "zeroTorsion", "isListOfListsOfIntegers" -- for findHeft in MyPolyhedra.m2
+    }
 
 ------------------------------------
 -- New types -----------------------
@@ -845,6 +850,7 @@ load (currentFileDirectory | "StringTorics/TestToricCIs.m2")
 load (currentFileDirectory | "StringTorics/TestIntersectionNumbers.m2")
 load (currentFileDirectory | "StringTorics/TestInvariants.m2")
 load (currentFileDirectory | "StringTorics/TestTopology.m2")
+load (currentFileDirectory | "StringTorics/TestMyPolyhedra.m2")
 
 end--
 
