@@ -454,7 +454,7 @@ TEST ///
   assert(
       basisIndices Q
       ===
-      {0, 1, 2, 3, 4, 5, 6, 7, 10, 11}
+      {0, 2, 3, 6, 7, 8, 9, 11, 12, 13} -- depends on the search in computeGLSM (changed 2026-11-29)
       )
 
   -- the following are cached and computed together
@@ -481,7 +481,172 @@ TEST ///
   -- dump Q
 ///
 
+TEST /// -- computeGLSM (degrees Q): small cases.  See the benchmarks after end, below.
+  debug StringTorics
+  checkGLSM = Q -> (
+      -- properties that hold for any valid choice of the basis B = toricBasisIndices Q
+      G := transpose matrix degrees Q; -- the GLSM charge matrix
+      R := rays Q;
+      F := faceDimensions Q;
+      keep := for j from 0 to #R-1 list if F#j <= dim Q - 2 then j else continue;
+      B := Q.cache#"toricBasisIndices";
+      nonfavs := (findTwoFaceInteriorDivisors Q)/first;
+      assert(G * matrix R_keep == 0);            -- rows of G are relations among the rays
+      assert(rank G == numcols G - dim Q);       -- ... all of them
+      assert(G_B == id_(ZZ^(numrows G)));        -- identity block on B (so G is a ZZ-basis)
+      assert isSubset(nonfavs, B);               -- B contains the non-favorable divisors
+      assert(#basisIndices Q == hh^(1,1) Q);
+      true)
+  -- h11 = 2: the rays span a sublattice of index 3; here |det D_B| = 1 means that
+  -- the 4 rays not in B have |det| = 3
+  Q = reflexivePolytope KSEntry "4 5  M:49 5 N:7 5 H:2,38 [-72] id:1
+       1   0   2   5 -10
+       0   1   2   8 -13
+       0   0   3   3  -6
+       0   0   0   9  -9"
+  assert checkGLSM Q
+  Q = reflexivePolytope KSEntry "4 9  M:22 9 N:14 8 H:10,18 [-16] id:0
+       1   0   1   0   2   0  -2  -2  -2
+       0   1   0   0  -1   1   1  -1   1
+       0   0   2   0   1   1  -3  -1  -4
+       0   0   0   1   1   1  -1  -1  -2"
+  assert checkGLSM Q
+  Q = reflexivePolytope KSEntry "4 6  M:11 6 N:31 7 H:30,6 [48] id:0
+        1    0    0    0   -2    1
+        0    1    0    0   -2    2
+        0    0    1    1   -3    2
+        0    0    0    2   -2    0" -- 5 non-favorable divisors
+  assert checkGLSM Q
+///
+
 end--
+
+---------------------------------------------------------------------------
+-- Benchmarks for computeGLSM, i.e. degrees Q (which also sets basisIndices and
+-- toricBasisIndices), on Kreuzer-Skarke polytopes (#0, #1, ... of kreuzerSkarke(h11)).
+-- rays Q is timed separately first (it is a separate item to speed up).
+-- Times with M2 1.26.11.  Before 2026-11-29, the search for B in computeGLSM dominated;
+-- now it uses 4x4 determinants (findUnimodularComplement).
+-- Move cases into TEST blocks once they are fast.
+-- Run by hand:
+restart
+needsPackage "StringTorics"
+debug StringTorics
+checkGLSM = Q -> (
+      -- properties that hold for any valid choice of the basis B = toricBasisIndices Q
+      G := transpose matrix degrees Q; -- the GLSM charge matrix
+      R := rays Q;
+      F := faceDimensions Q;
+      keep := for j from 0 to #R-1 list if F#j <= dim Q - 2 then j else continue;
+      B := Q.cache#"toricBasisIndices";
+      nonfavs := (findTwoFaceInteriorDivisors Q)/first;
+      assert(G * matrix R_keep == 0);            -- rows of G are relations among the rays
+      assert(rank G == numcols G - dim Q);       -- ... all of them
+      assert(G_B == id_(ZZ^(numrows G)));        -- identity block on B (so G is a ZZ-basis)
+      assert isSubset(nonfavs, B);               -- B contains the non-favorable divisors
+      assert(#basisIndices Q == hh^(1,1) Q);
+      true)
+
+-- h11 = 10, #0: degrees Q now takes 0.07 s; before 2026-11-29: 0.14 s
+Q = reflexivePolytope KSEntry "4 9  M:22 9 N:14 8 H:10,18 [-16] id:0
+       1   0   1   0   2   0  -2  -2  -2
+       0   1   0   0  -1   1   1  -1   1
+       0   0   2   0   1   1  -3  -1  -4
+       0   0   0   1   1   1  -1  -1  -2"
+elapsedTime rays Q;
+elapsedTime degrees Q;
+checkGLSM Q
+
+-- h11 = 30, #0: degrees Q now takes 0.05 s; before 2026-11-29: 0.14 s; 5 non-favorable divisors
+Q = reflexivePolytope KSEntry "4 6  M:11 6 N:31 7 H:30,6 [48] id:0
+        1    0    0    0   -2    1
+        0    1    0    0   -2    2
+        0    0    1    1   -3    2
+        0    0    0    2   -2    0"
+elapsedTime rays Q;
+elapsedTime degrees Q;
+checkGLSM Q
+
+-- h11 = 50, #0: degrees Q now takes 0.09 s; before 2026-11-29: 2.4 s
+Q = reflexivePolytope KSEntry "4 7  M:9 7 N:58 11 H:50,4 [92] id:0
+        1    0   -1    0   -2    0    1
+        0    1    1    0    0    0   -2
+        0    0    0    1   -1    0   -1
+        0    0    0    0    0    1   -1"
+elapsedTime rays Q;
+elapsedTime degrees Q;
+checkGLSM Q
+
+-- h11 = 50, #2: degrees Q now takes 0.11 s; before 2026-11-29: 5.7 s
+Q = reflexivePolytope KSEntry "4 7  M:10 7 N:57 13 H:50,5 [90] id:2
+        1    0    0    0    0   -1   -1
+        0    1    0    0    0   -1   -1
+        0    0    1    0   -1   -1    2
+        0    0    0    1   -1    0    0"
+elapsedTime rays Q;
+elapsedTime degrees Q;
+checkGLSM Q
+
+-- h11 = 75, #1: degrees Q now takes 0.06 s; before 2026-11-29: 68 s
+Q = reflexivePolytope KSEntry "4 5  M:9 5 N:101 5 H:75,3 [144] id:1
+        1    0    0    1   -9
+        0    1    0    1   -5
+        0    0    1    1   -3
+        0    0    0    2   -2"
+elapsedTime rays Q;
+elapsedTime degrees Q;
+checkGLSM Q
+
+-- h11 = 100, #0: degrees Q now takes 0.12 s; before 2026-11-29: over 100 s
+Q = reflexivePolytope KSEntry "4 6  M:9 6 N:129 9 H:100,4 [192] id:0
+        1    0    0    0   -3   -1
+        0    1    0    0   -1   -1
+        0    0    1    0   -1    1
+        0    0    0    1   -1    1"
+elapsedTime rays Q;
+elapsedTime degrees Q;
+checkGLSM Q
+
+-- h11 = 150, #0: degrees Q now takes 0.15 s; before 2026-11-29: not timed (over 100 s expected); 14 non-favorable divisors
+Q = reflexivePolytope KSEntry "4 6  M:15 6 N:185 6 H:150,6 [288] id:0
+        1    0    0    0    6  -15
+        0    1    0    0    4  -10
+        0    0    1    0    2   -2
+        0    0    0    1    1   -2"
+elapsedTime rays Q;
+elapsedTime degrees Q;
+checkGLSM Q
+
+-- h11 = 200, #0: degrees Q now takes 0.30 s; before 2026-11-29: not timed (over 100 s expected)
+Q = reflexivePolytope KSEntry "4 8  M:22 8 N:272 9 H:200,12 [376] id:0
+        1    0    0   -8    0  -12   -5   -3
+        0    1    0   -5    0   -8   -3   -2
+        0    0    1   -2    0   -2   -2   -2
+        0    0    0    0    1   -1    1    2"
+elapsedTime rays Q;
+elapsedTime degrees Q;
+checkGLSM Q
+
+-- h11 = 300, #0: degrees Q now takes 0.73 s; before 2026-11-29: not timed (over 100 s expected)
+Q = reflexivePolytope KSEntry "4 9  M:26 9 N:415 10 H:300,14 [572] id:0
+        1    0    0   -7    0  -23   -1   -3   -7
+        0    1    0   -4    0  -15   -1   -2   -5
+        0    0    1   -2    0   -6    0   -1   -2
+        0    0    0    0    1   -1    1    1    1"
+elapsedTime rays Q;
+elapsedTime degrees Q;
+checkGLSM Q
+
+-- h11 = 491, #0: degrees Q now takes 2.5 s (LLL is about 1.75 s of this); before 2026-11-29: not timed (over 100 s expected); rays Q takes about 0.33 s
+Q = reflexivePolytope KSEntry "4 5  M:26 5 N:680 5 H:491,11 [960] id:0
+        1    0    0    0  -42
+        0    1    0    0  -28
+        0    0    1    0  -12
+        0    0    0    1   -1"
+elapsedTime rays Q;
+elapsedTime degrees Q;
+checkGLSM Q
+---------------------------------------------------------------------------
 -- We want ReflexivePolytope's to be easy to construct in dimensions up to 6, 7, 8...
 Q = reflexive KSEntry "4 8  M:10 8 N:55 15 H:50,5 [90]
     1    0    0   -1    1   -1    0    2

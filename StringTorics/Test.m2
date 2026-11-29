@@ -99,12 +99,12 @@ TEST ///
   Q = reflexivePolytope tope
   assert(label Q === 40)
   assert isFavorable Q
-  basisIndices Q === {0, 1, 2, 3, 4, 5, 6} -- I suppose this could change at some point.
+  basisIndices Q === {0, 1, 2, 6, 7, 9, 10} -- depends on the search in computeGLSM (changed 2026-11-29)
   transpose matrix degrees Q
   X = makeCY Q
   toricIntersectionNumbers X
   intersectionNumbers X
-  assert(c2 X === {-4, 10, 12, 10, 18, 0, 10})
+  assert(c2 X === {-4, 10, 12, 10, 22, 14, -4}) -- in the basis basisIndices Q
   cubicForm X
   c2Form X
   assert(ring cubicForm X === ring c2Form X)
@@ -121,7 +121,7 @@ TEST ///
   assert not isFavorable Q2
   assert(hh^(1,1) Q2 == 7)
   assert(hh^(1,2) Q2 == 27)
-  assert(basisIndices Q2 === {0, 1, 2, 3, 4, (9, 0), (9, 1)}) -- this could change if the algorithm changes.
+  assert(basisIndices Q2 === {1, 4, 6, 7, 8, (9, 0), (9, 1)}) -- this could change if the algorithm changes (changed 2026-11-29).
   -- Q2.cache#"toric basisIndices" === {0, 1, 2, 3, 4, 9} -- we don't compute or use this ...
   findTwoFaceInteriorDivisors Q2
   netList annotatedFaces Q2
@@ -1798,7 +1798,8 @@ TEST ///
   elapsedTime gvc = gvCone H2;
   rays gvc
   elapsedTime assert(numcols rays gvc == 3)
-  assert(set entries transpose rays gvc === set {{-1,-1,0}, {0,1,0}, {1,0,1}})
+  -- in the basis basisIndices Q (changed 2026-11-29, with the new search in computeGLSM)
+  assert(set entries transpose rays gvc === set {{-1,0,1}, {0,0,1}, {1,1,-2}})
 ///  
 
 

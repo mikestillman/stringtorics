@@ -247,6 +247,42 @@ findSuitableSet = (setstotry, Z) -> (
     null
     )
 
+-- findUnimodularComplement(A, allowed)
+--   A: d x n matrix over ZZ of rank d (columns: the rays); allowed: a list of column indices.
+--   Returns a sorted list c of d indices in allowed with |det A_c| = index, where
+--   index = [ZZ^d : lattice spanned by the columns of A], or null if there is none.
+--   Why: if the rows of D are a ZZ-basis of the integer relations among the columns of A
+--   (D = transpose syz A), then |det D_B| * index = |det A_c| for c = complement of B
+--   (Gale duality).  So |det D_B| = 1 can be tested with d x d determinants.
+--   Search: first pseudo-random d-subsets of allowed (a fixed linear congruential sequence,
+--   so the answer is reproducible and M2's random state is not touched): at h11 = 491
+--   about 1 in 150 of them works, while lex order needs ~500000 tries.  Then, if there
+--   are not too many d-subsets, an exhaustive search, which also shows that none exists.
+findUnimodularComplement = (A, allowed) -> (
+    d := numrows A;
+    m := #allowed;
+    if m < d then return null;
+    S := smithNormalForm(A, ChangeMatrix => {false, false});
+    idx := abs product(d, i -> S_(i,i));
+    isGood := c -> abs det(A_c) == idx;
+    x := 1;
+    nextRandom := k -> (x = (1103515245 * x + 12345) % 2147483648; (x // 65536) % k);
+    for t from 1 to 20000 do (
+        c := {};
+        while #c < d do (j := allowed#(nextRandom m); if not member(j, c) then c = append(c, j));
+        if isGood c then return sort c;
+        );
+    if binomial(m, d) > 10^6 then error("findUnimodularComplement: no unimodular choice found in 20000 tries; ",
+        binomial(m, d), " subsets is too many for an exhaustive search");
+    for c in subsets(allowed, d) do if isGood c then return c;
+    null
+    )
+
+-- TODO: fix this code.
+--   what is a good choice of basis indices?
+--   what is being done for non-favorable here?
+-- todo: remove this version, once we make that we know how to avoid the problem
+--   of assuming that the glsm charge matrix has an identity block in it.
 computeGLSM = Q -> (
     -- input: Q:ReflexivePolytope
     -- consequences: fields "glsm", "basisIndices", "toricBasisIndices" are set, if they have not been set yet.
@@ -255,15 +291,17 @@ computeGLSM = Q -> (
     rayIndices := for i from 0 to #rays Q - 1 list if (faceDimensions Q)#i <= dimQ-2 then i else continue;
     raysToKeep := for i in rayIndices list (rays Q)#i;
     mLP := transpose matrix raysToKeep;
-    D := transpose syz mLP; -- use LLL?
-    -- D := transpose LLL syz M; -- which line should we use?
+    -- LLL does not change the GLSM below (it is normalized by D_good), nor which sets
+    -- are unimodular, but keeps the entries of D small (max |entry| 1 or 2, vs. up to 258).
+    D := transpose LLL syz mLP;
     nonfavsList := findTwoFaceInteriorDivisors Q;
     -- TODO: should nonfavsList be stashed into Q?
     nonfavs := for f in nonfavsList list f#0; -- list of indices of non-favorable divisors.
     rest := sort toList(set(0..numcols D-1) - set nonfavs);
-    setstotry := for f in subsets(rest, numrows D - #nonfavs) list (f | nonfavs); -- really want to do these 1 by 1...?
-    good := findSuitableSet(setstotry, D);
-    if good === null then error "rats: cannot find basis set including all the non-favorables";
+    -- want good = B with |det D_B| = 1 and nonfavs in B; find its complement (dimQ rays).
+    comp := findUnimodularComplement(mLP, rest);
+    if comp === null then error "computeGLSM: cannot find basis set including all the non-favorables";
+    good := sort toList(set rest - set comp) | nonfavs;
     H := hashTable nonfavsList;
     basind := flatten for i in good list if not H#?i then i else (
         g := H#i#0; -- genus of the 2-face

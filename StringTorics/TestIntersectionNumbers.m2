@@ -172,7 +172,7 @@ TEST ///
 
   elapsedTime X = makeCY P
   elapsedTime coo = intersectionNumbers X; -- now quite fast.  Previously: 4 seconds at h11=20.  3.2 seconds of this is computing the intersection ring.
-  assert(#coo == 175)
+  assert(#coo == 157) -- in the basis basisIndices P (was 175 before 2026-11-29)
 
   RZ = ZZ[t_0..t_(hh^(1,1) P - 1)]
   F = toRingElement(coo, RZ)
