@@ -94,10 +94,14 @@ normalizLatticePoints(Matrix, Matrix) := Matrix => (A, b) -> (
 --     of the cone C = {x in RR^n | A x <= 0}.
 --   Decides whether C is strictly feasible, i.e. whether there is x with
 --   A x < 0 in every row (equivalently: C is full dimensional and A has no
---   zero row).  Uses an LP (rawConeInteriorPoint, via glpk) in floating
+--   zero row).  "Interior" here always means this: it depends on A, not just
+--   on the set C.  E.g. for n = 0 and m > 0 the answer is false, although
+--   C = RR^0 is open in RR^0.
+--   Uses an LP (rawConeInteriorPoint, via glpk) in floating
 --   point, then rounds, and verifies the answer exactly over ZZ.
 --   Returns one of
---     {true,  v}  v in ZZ^n (a list), A v < 0 in every row, gcd(v) = 1.
+--     {true,  v}  v in ZZ^n (a list), A v < 0 in every row.  If m > 0, then
+--                 gcd(v) = 1; if m = 0, then v = 0 (and v = {} if n = 0).
 --     {false, y}  y in ZZ^m (a list), y >= 0, y != 0, y^T A = 0 (Gordan
 --                 certificate: no x has A x < 0).
 --     {null,  r}  the LP's floating answer could not be made exact;
@@ -191,6 +195,13 @@ coneInteriorLatticePoint Matrix := List => A -> (
 -- degree matrices of rank ~100 or more, and gives heft vectors with huge entries.
 -- Falls back to Fourier-Motzkin only when the LP answer cannot be certified.
 -- Plan: move this into Core.
+-- TODO (when this moves into Core): add an option Strategy to findHeft:
+--   Strategy => null (default): the LP, then Fourier-Motzkin if the LP is inconclusive (as now);
+--   Strategy => "LP": the LP only; if it is inconclusive, give an ERROR, not null, since null
+--     means "certified: there is no heft vector", and ring creation and basis rely on that;
+--   Strategy => "FourierMotzkin": Core's old algorithm (to compare with, or reproduce, old hefts).
+--   This can't be done here: the options of findHeft are fixed by Core's method(Options => ...),
+--   so findHeft(degs, Strategy => ...) is rejected before this code runs.
 findHeft List := opts -> degs -> (
     degrk := opts.DegreeRank;
     group := opts.DegreeGroup;
@@ -207,8 +218,14 @@ findHeft List := opts -> degs -> (
     if all(degs, d -> d#0 > 0) then return splice {  1, degrk-1:0 };
     if all(degs, d -> d#0 < 0) then return splice { -1, degrk-1:0 };
     -- we need v with d . v < 0 for every degree d; then -v is a heft vector.
+    -- The torsion columns of degs are now zero, so the LP may put anything in
+    -- those entries of v; set them to 0, then make the
+    -- result primitive again.  It is nonzero: A v < 0 involves only the free entries.
     r := coneInteriorLatticePoint matrix degs;
-    if r#0 === true then return - r#1;
+    if r#0 === true then (
+        hv := apply(r#1, ones, (a, o) -> - a * o);
+        gv := gcd hv;
+        return apply(hv, a -> a // gv));
     if r#0 === false then return null; -- certified: no heft vector exists
     if debugLevel > 0 then
         << "-- findHeft: LP inconclusive, using Fourier-Motzkin" << endl;

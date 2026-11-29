@@ -386,3 +386,222 @@ doc ///
     (automorphisms, ReflexivePolytope)
     automorphismsAsPermutations
 ///
+
+doc ///
+  Key
+    coneInteriorLatticePoint
+    (coneInteriorLatticePoint, Matrix)
+  Headline
+    find a lattice point in the interior of a cone, or a certificate that there is none
+  Usage
+    r = coneInteriorLatticePoint A
+  Inputs
+    A:Matrix
+      an $m \times n$ matrix over $\ZZ$ or $\QQ$, whose rows $A_1, \ldots, A_m$ are the
+      inequalities $A_i x \leq 0$ of a cone $C = \{x \in \RR^n \mid A x \leq 0\}$
+  Outputs
+    r:List
+      either $\{$@TO "true"@$, v\}$, $\{$@TO "false"@$, y\}$, or $\{$@TO "null"@$, L\}$, see below
+  Description
+    Text
+      This function decides whether there is a point $x \in \RR^n$ with $A_i x < 0$ for
+      every $i$, i.e., a point satisfying every inequality strictly.  We call such a point
+      an {\em interior point} of the cone.  This depends on the matrix $A$, not only on
+      the cone $C$: if $A$ has a zero row, there is no interior point, even though $C$
+      might be all of $\RR^n$.  If $A$ has no zero row, an interior point exists exactly
+      when $C$ is full dimensional, and then the interior points are the points of the
+      topological interior of $C$.
+
+      The answer is one of the following.
+
+      $\{$@TO "true"@$, v\}$: $v$ is a list of $n$ integers with $A_i v < 0$ for every $i$.
+      If $m > 0$, then the entries of $v$ have gcd 1.
+
+      $\{$@TO "false"@$, y\}$: $y$ is a list of $m$ nonnegative integers, not all zero,
+      with $y_1 A_1 + \cdots + y_m A_m = 0$.  By Gordan's theorem, such a $y$ exists exactly
+      when there is no interior point: if $A x < 0$, then $(y_1 A_1 + \cdots + y_m A_m) x < 0$.
+
+      $\{$@TO "null"@$, L\}$: the linear program could not be made exact (see below).
+      $L$ is the floating point answer of the LP solver.  Only this answer is not certified.
+    Example
+      A = matrix {{1,-1000}, {-1,999}}
+      r = coneInteriorLatticePoint A
+      A * transpose matrix {r#1}
+    Text
+      If $C$ is not full dimensional, the answer is $\{$@TO "false"@$, y\}$.  Then
+      $\sum_i y_i A_i x = 0$ for every $x \in C$, and since each $A_i x \leq 0$, every
+      inequality with $y_i > 0$ is an equality on all of $C$.  Here $C$ is the ray spanned by
+      $(0,1)$: the first two rows give $x_1 = 0$.
+    Example
+      A = matrix {{1,0}, {-1,0}, {0,-1}}
+      coneInteriorLatticePoint A
+    Text
+      In the first example below, $C$ lies in the plane $x_1 + 2 x_2 + 3 x_3 = 0$.  In the
+      second, $A$ has a zero row: the cone $C = \{x \mid x_1 + x_2 \leq 0\}$ is full
+      dimensional, but there is no interior point.
+    Example
+      coneInteriorLatticePoint matrix {{1,2,3}, {-1,-2,-3}, {0,0,-1}, {0,-1,0}}
+      coneInteriorLatticePoint matrix {{0,0}, {1,1}}
+    Text
+      A matrix over $\QQ$ is allowed.  Each row is multiplied by a positive integer to clear
+      denominators, which does not change the cone.
+    Example
+      coneInteriorLatticePoint matrix {{1/2,-1/3}, {-1,0}}
+    Text
+      With no inequalities ($m = 0$), every point is an interior point, and the answer
+      is the zero vector.  If $n = 0$ and $m > 0$, each inequality reads $0 < 0$, so there
+      is no interior point (although the cone $\RR^0$ is open in $\RR^0$).
+    Example
+      coneInteriorLatticePoint map(ZZ^0, ZZ^3, 0)
+      coneInteriorLatticePoint map(ZZ^2, ZZ^0, 0)
+    Text
+      {\bf The linear program.}  The function solves, with the LP solver {\tt glpk}, in
+      floating point, the linear program: maximize $t$ subject to $A_i x \leq -t$ for every
+      $i$, $-1 \leq x_j \leq 1$ for every $j$, and $t \geq 0$.  If the optimal value $t^*$ is
+      positive (more than $10^{-8}$), the solution $x$ is a floating point interior point.
+      Then $v = x/t^*$ satisfies $A v \leq -1$, and the function rounds $s v$ to a lattice
+      point, for several scales $s$, until $A$ times the rounded point is negative in every
+      row, checked exactly.  Otherwise, the dual solution of the linear program is a
+      floating point vector $y$ as above, and the function finds an exact one: from the
+      kernel of the rows $A_i$ with $y_i$ not too small, or else by rationalizing $y$.  The
+      result is again checked exactly.
+
+      If neither check succeeds, the answer is $\{$@TO "null"@$, L\}$, where
+      $L = \{f, t^*, \ldots\}$: $f$ is $1$ if $t^* > 10^{-8}$, and then $L$ ends with the
+      floating point $x$, and otherwise $f$ is $0$, and $L$ ends with the floating point $y$.
+      This can happen if rounding fails at every scale tried, if $y$ cannot be
+      rationalized, or if the LP solver {\tt glpk} stops without solving the problem
+      (its status is not checked, but any wrong answer fails the exact checks).  It can also
+      happen when the cone is very thin.  Here the cone $\{(x_1,x_2) \mid (N-1) x_2 \leq x_1 \leq N x_2\}$
+      with $N = 10^9$ is full dimensional, but $t^*$ is at most about $1/(2N)$, below the tolerance,
+      and there is no $y$, since $A$ is invertible.
+    Example
+      N = 10^9;
+      A = matrix {{1,-N}, {-1,N-1}}
+      coneInteriorLatticePoint A
+    Text
+      A heft vector for a list of degrees @TT "degs"@ is $-v$, if
+      @TT "coneInteriorLatticePoint matrix degs"@ is $\{$@TO "true"@$, v\}$.  This is how the new
+      version of @TO "findHeft (LP version)"@ works.  That function falls back to the
+      Fourier-Motzkin algorithm, which is exact, when the answer is $\{$@TO "null"@$, L\}$.
+  Caveat
+    The entries of $A$ (after clearing denominators, for a matrix over $\QQ$) must fit in a
+    32-bit integer, i.e. have absolute value less than $2^{31}$, or an error is given.
+  SeeAlso
+    "findHeft (LP version)"
+    "Macaulay2Doc::heft vectors"
+///
+
+-- This documents the new findHeft in MyPolyhedra.m2, which replaces Core's version
+-- while StringTorics is loaded.  It has a string key, since Core's findHeft is already
+-- documented in Macaulay2Doc (and help findHeft would show that node).  Plan: when the
+-- code moves into Core, replace Core's findHeft node (Macaulay2Doc/functions/heft-doc.m2)
+-- with this text, with keys findHeft, (findHeft, List), [findHeft, DegreeRank],
+-- [findHeft, DegreeGroup].
+doc ///
+  Key
+    "findHeft (LP version)"
+  Headline
+    find a heft vector for a list of degrees, using linear programming
+  Usage
+    h = findHeft degs
+    h = findHeft(degs, DegreeRank => r, DegreeGroup => G)
+  Inputs
+    degs:List
+      of degrees, each a list of $r$ integers
+  Outputs
+    h:List
+      a heft vector: a primitive list of $r$ integers, or @TO "null"@ if no heft vector exists
+  Description
+    Text
+      A {\em heft vector} for a list of degrees $d_1, \ldots, d_m \in \ZZ^r$ is an integer
+      vector $h \in \ZZ^r$ with $h \cdot d_i > 0$ for every $i$.  The heft vector of a
+      ring is used by @TO "Macaulay2Doc::basis"@, @TO "Macaulay2Doc::hilbertSeries"@ and other
+      functions; see @TO "Macaulay2Doc::heft vectors"@.
+    Example
+      degs = {{1,0}, {0,1}, {1,-1}, {-1,2}};
+      h = findHeft degs
+      apply(degs, d -> sum(d, h, times))
+    Text
+      A heft vector exists exactly when the degrees lie in an open half space of $\RR^r$,
+      i.e., when no degree is zero and the cone generated by the degrees is pointed.
+      By Gordan's theorem, this fails exactly when there are $y_1, \ldots, y_m \geq 0$,
+      not all zero, with $\sum_i y_i d_i = 0$.  In that case @TT "findHeft"@ returns
+      @TO "null"@.  Here the cone contains a line, then is all of $\RR^2$, and then
+      a degree is zero.
+    Example
+      findHeft {{1,0}, {-1,0}, {0,1}}
+      findHeft {{1,0}, {0,1}, {-1,-1}}
+      findHeft {{1,1}, {0,0}}
+      R = QQ[x,y,z, Degrees => {{1,0}, {0,1}, {-1,-1}}];
+      heft R
+    Text
+      The option {\tt DegreeRank => r} gives the length $r$ of the degrees.  It is only
+      needed when {\tt degs} is empty, and then the answer is the list $\{1, \ldots, 1\}$
+      (with $0$ at the torsion positions, if {\tt DegreeGroup} is given; see below).
+      Without it, an empty {\tt degs} is an error.  When {\tt degs} is not empty, the option is not needed:
+      $r$ is then the length of the first degree.  If it is given anyway, it is only checked:
+      every degree must have length $r$.
+    Example
+      findHeft({}, DegreeRank => 3)
+    Text
+      The option {\tt DegreeGroup => G} gives the group of degrees as a $\ZZ$-module $G$
+      with $r$ generators.  A generator of $G$ that is zero over $\QQ$, i.e. a torsion
+      generator, does not count: the corresponding entry of each degree is treated as
+      $0$, and the corresponding entry of $h$ is $0$.  So $h \cdot d_i > 0$ is a
+      condition on the free part of $d_i$ only.  Here the third coordinate is torsion
+      ($\ZZ/2$).
+    Example
+      G = coker matrix {{0}, {0}, {2}}
+      degs = {{-1,1,1}, {1,0,1}, {-1,3,1}};
+      h = findHeft(degs, DegreeGroup => G)
+      findHeft({}, DegreeRank => 3, DegreeGroup => G)
+    Text
+      A degree whose free part is zero, like $\{0,1\}$ below, has no heft vector,
+      even though it is nonzero.
+    Example
+      findHeft({{1,0}, {0,1}}, DegreeGroup => coker matrix {{0}, {2}})
+    Text
+      If every degree has positive (or every degree has negative) first entry, the answer
+      is $\{1,0,\ldots,0\}$ (or $\{-1,0,\ldots,0\}$).  Otherwise, @TT "findHeft"@ solves a
+      linear program with the LP solver {\tt glpk}, in floating point (using
+      @TO coneInteriorLatticePoint@).  Its answer is used
+      only after it has been checked exactly: a rounded interior point $v$ must satisfy
+      $d_i \cdot v < 0$ for every $i$ (and then $h = -v$), or, if there is no heft vector,
+      a rounded vector $y \geq 0$, not zero, must satisfy $\sum_i y_i d_i = 0$.
+
+      If the answer of the LP solver cannot be made exact in this way (for example, if
+      rounding fails at every scale tried, if the vector $y$ cannot be rationalized, or if
+      the LP solver {\tt glpk} stops without solving the problem), then the linear program is
+      inconclusive,
+      and @TT "findHeft"@ falls back to the Fourier-Motzkin algorithm.  That algorithm is
+      exact, but can take a very long time and much memory when $r$ is large (more than 8
+      minutes and 2 GB for one Kreuzer-Skarke example with $r = 300$).  So the answer, a
+      heft vector or @TO "null"@, is always correct; only the running time depends on
+      whether the linear program succeeds.  With @TO "debugLevel"@ $> 0$, a message reports
+      the fallback.
+
+      Here the cone of degrees is so thin that the linear program is inconclusive; see
+      @TO coneInteriorLatticePoint@.
+    Example
+      N = 10^9;
+      findHeft {{1,-N}, {-1,N-1}}
+    Text
+      This is much faster than the Fourier-Motzkin method of Core's @TO "Macaulay2Doc::findHeft"@
+      when $r$ is large, and gives heft vectors with much smaller entries.  For the degrees
+      of toric varieties from the Kreuzer-Skarke list with $r = 100$ to $200$, Fourier-Motzkin
+      takes 8 to 30 seconds, with heft entries in the millions, while the linear program
+      takes well under a second, with entries in the hundreds or thousands.
+  Caveat
+    Loading StringTorics replaces Core's method for {\tt findHeft(List)} by this one,
+    so rings created afterwards use it too.  When both find a heft vector, the two versions
+    usually return different ones.  This version is temporary: the plan is to move it into Core.
+
+    The entries of the degrees must have absolute value less than $2^{31}$, or an error is
+    given (by @TO coneInteriorLatticePoint@); Core's version has no such limit.
+  SeeAlso
+    "Macaulay2Doc::findHeft"
+    coneInteriorLatticePoint
+    "Macaulay2Doc::heft vectors"
+    "Macaulay2Doc::heft"
+///
