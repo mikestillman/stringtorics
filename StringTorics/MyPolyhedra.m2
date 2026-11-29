@@ -221,18 +221,33 @@ findHeft List := opts -> degs -> (
     -- The torsion columns of degs are now zero, so the LP may put anything in
     -- those entries of v; set them to 0, then make the
     -- result primitive again.  It is nonzero: A v < 0 involves only the free entries.
-    r := coneInteriorLatticePoint matrix degs;
-    if r#0 === true then (
-        hv := apply(r#1, ones, (a, o) -> - a * o);
-        gv := gcd hv;
-        return apply(hv, a -> a // gv));
-    if r#0 === false then return null; -- certified: no heft vector exists
+    -- The LP code (rawConeInteriorPoint) needs entries that fit in a C int;
+    -- if they don't, skip the LP and use Fourier-Motzkin.
+    lpOK := all(degs, d -> all(d, a -> abs a < 2^31));
+    if lpOK then (
+        r := coneInteriorLatticePoint matrix degs;
+        if r#0 === true then (
+            hv := apply(r#1, ones, (a, o) -> - a * o);
+            gv := gcd hv;
+            return apply(hv, a -> a // gv));
+        if r#0 === false then return null; -- certified: no heft vector exists
+        );
     if debugLevel > 0 then
-        << "-- findHeft: LP inconclusive, using Fourier-Motzkin" << endl;
+        << "-- findHeft: " << (if lpOK then "LP inconclusive" else "entries too large for the LP")
+        << ", using Fourier-Motzkin" << endl;
+    -- Only a heft vector that passes checkHeft is returned from here.  Failing the check
+    -- (or no rays at all) is how Core's version says "no heft vector", but it is not a
+    -- certificate: rawFourierMotzkin (normaliz, without BigInt) can return wrong extreme
+    -- rays, e.g. for {{-2^40,1},{1,1},{3,2^35}}, which has the heft vector {0,1}.
+    -- So we give an error instead of returning null.
+    -- TODO: when rawFourierMotzkin computes with ConeProperty::BigInt, return null here again.
     heftvec := - sum entries map(ZZ, rawFourierMotzkin raw matrix degs);
-    if heftvec === 0 then return null;
-    if (g := gcd heftvec) > 1 then heftvec = apply(heftvec, h -> h // g);
-    if checkHeft(degs, heftvec) then heftvec)
+    if heftvec =!= 0 then (
+        if (g := gcd heftvec) > 1 then heftvec = apply(heftvec, h -> h // g);
+        if checkHeft(degs, heftvec) then return heftvec);
+    error("findHeft: could not decide whether a heft vector exists: ",
+        if lpOK then "the linear program was inconclusive" else "the entries are too large for the linear program",
+        ", and the Fourier-Motzkin result is not a heft vector (it may be wrong for large entries)"))
 
 -- Our plan: stash into a Polyhedron, the information here
 protect TCILatticePointList

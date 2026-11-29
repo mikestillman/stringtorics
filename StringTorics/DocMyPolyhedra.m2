@@ -444,7 +444,7 @@ doc ///
       {\bf The linear program.}  The function solves, with the LP solver {\tt glpk}, in
       floating point, the linear program: maximize $t$ subject to $A_i x \leq -t$ for every
       $i$, $-1 \leq x_j \leq 1$ for every $j$, and $t \geq 0$.  If the optimal value $t^*$ is
-      positive (more than $10^{-8}$), the solution $x$ is a floating point interior point.
+      positive (more than $10^{-8}$), the solution $x$ is a floating point solution of $A x < 0$.
       Then $v = x/t^*$ satisfies $A v \leq -1$, and the function rounds $s v$ to a lattice
       point, for several scales $s$, until $A$ times the rounded point is negative in every
       row, checked exactly.  Otherwise, the dual solution of the linear program is a
@@ -469,7 +469,7 @@ doc ///
       A heft vector for a list of degrees @TT "degs"@ is $-v$, if
       @TT "coneInteriorLatticePoint matrix degs"@ is $\{$@TO "true"@$, v\}$.  This is how the new
       version of @TO "findHeft (LP version)"@ works.  That function falls back to the
-      Fourier-Motzkin algorithm, which is exact, when the answer is $\{$@TO "null"@$, L\}$.
+      Fourier-Motzkin algorithm when the answer is $\{$@TO "null"@$, L\}$.
   Caveat
     The entries of $A$ (after clearing denominators, for a matrix over $\QQ$) must fit in a
     32-bit integer, i.e. have absolute value less than $2^{31}$, or an error is given.
@@ -497,7 +497,8 @@ doc ///
       of degrees, each a list of $r$ integers
   Outputs
     h:List
-      a heft vector: a primitive list of $r$ integers, or @TO "null"@ if no heft vector exists
+      a heft vector: a primitive list of $r$ integers, or @TO "null"@ if no heft vector
+      exists.  An error is given if neither can be certified (see below).
   Description
     Text
       A {\em heft vector} for a list of degrees $d_1, \ldots, d_m \in \ZZ^r$ is an integer
@@ -560,18 +561,24 @@ doc ///
       rounding fails at every scale tried, if the vector $y$ cannot be rationalized, or if
       the LP solver {\tt glpk} stops without solving the problem), then the linear program is
       inconclusive,
-      and @TT "findHeft"@ falls back to the Fourier-Motzkin algorithm.  That algorithm is
-      exact, but can take a very long time and much memory when $r$ is large (more than 8
-      minutes and 2 GB for one Kreuzer-Skarke example with $r = 300$).  So the answer, a
-      heft vector or @TO "null"@, is always correct; only the running time depends on
-      whether the linear program succeeds.  With @TO "debugLevel"@ $> 0$, a message reports
-      the fallback.
+      and @TT "findHeft"@ falls back to the Fourier-Motzkin algorithm, as in Core's version.
+      That algorithm can take a very long time and much memory when $r$ is large (more than 8
+      minutes and 2 GB for one Kreuzer-Skarke example with $r = 300$).  A heft vector it finds
+      is checked exactly, and returned.  If it does not find one, that is not a proof that
+      there is none (see the Caveat), so @TT "findHeft"@ gives an error rather than returning
+      @TO "null"@.  With @TO "debugLevel"@ $> 0$, a message reports the fallback.
 
       Here the cone of degrees is so thin that the linear program is inconclusive; see
       @TO coneInteriorLatticePoint@.
     Example
       N = 10^9;
       findHeft {{1,-N}, {-1,N-1}}
+    Text
+      The LP code needs the entries of the degrees to fit in a 32-bit integer.  If some entry
+      has absolute value $2^{31}$ or more, the linear program is skipped, and the
+      Fourier-Motzkin algorithm is used directly.
+    Example
+      findHeft {{-2^31,1}, {1,1}}
     Text
       This is much faster than the Fourier-Motzkin method of Core's @TO "Macaulay2Doc::findHeft"@
       when $r$ is large, and gives heft vectors with much smaller entries.  For the degrees
@@ -583,8 +590,15 @@ doc ///
     so rings created afterwards use it too.  When both find a heft vector, the two versions
     usually return different ones.  This version is temporary: the plan is to move it into Core.
 
-    The entries of the degrees must have absolute value less than $2^{31}$, or an error is
-    given (by @TO coneInteriorLatticePoint@); Core's version has no such limit.
+    The Fourier-Motzkin computation in the engine (via libnormaliz) can give wrong extreme
+    rays, when the rays or intermediate values do not fit in 64 bits; this can happen even
+    when all entries of the degrees are less than $2^{30}$.  For example, for the degrees
+    $\{\{-2^{40},1\}, \{1,1\}, \{3,2^{35}\}\}$, Core's version returns @TO "null"@, although
+    $\{0,1\}$ is a heft vector.  This version gives an error instead, whenever the
+    Fourier-Motzkin fallback finds no heft vector, even if in fact none exists.  So
+    @TO "null"@ is returned only when it is certified (by the linear program, or by the
+    quick checks).
+
   SeeAlso
     "Macaulay2Doc::findHeft"
     coneInteriorLatticePoint

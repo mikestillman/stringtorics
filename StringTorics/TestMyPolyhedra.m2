@@ -83,6 +83,19 @@ TEST /// -- findHeft (the StringTorics replacement for Core's findHeft)
   assert all(degs, d -> sum(d, h, times) > 0)
   assert(findHeft {{1,2},{-1,-2}} === null) -- d and -d
   assert(findHeft {{1,0},{0,0}} === null)   -- a zero degree
+  -- entries too large for the LP (C int): Fourier-Motzkin is used instead
+  degs = {{-2^40,1},{1,1},{3,5}};
+  h = findHeft degs;
+  assert(h =!= null and all(degs, d -> sum(d, h, times) > 0))
+  -- Fourier-Motzkin cannot certify that there is no heft vector: an error, not null
+  assert(try (findHeft {{2^40,1},{-2^40,-1}}; false) else true)
+  -- rawFourierMotzkin gives a wrong extreme ray here (normaliz without BigInt), so
+  -- Core's findHeft returns null, although {0,1} is a heft vector; we give an error.
+  -- When rawFourierMotzkin is fixed, findHeft should return a heft vector here.
+  degs = {{-2^40,1},{1,1},{3,2^35}};
+  h = try findHeft degs else "error";
+  assert(h === "error" or all(degs, d -> sum(d, h, times) > 0))
+  assert(try (coneInteriorLatticePoint matrix {{2^40,1}}; false) else true)
   -- ring creation uses this findHeft
   degs = {{1,0,0},{0,1,0},{-1,1,2},{1,-1,0},{0,1,-1},{-1,0,2}};
   S = ZZ/101[x_0..x_5, Degrees => degs];
