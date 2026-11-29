@@ -110,7 +110,7 @@ normalizLatticePoints(Matrix, Matrix) := Matrix => (A, b) -> (
 -- For heft vectors: if degs are the degrees (a list of lists), then
 --   coneInteriorLatticePoint matrix degs = {true, v} means -v is a heft vector.
 
--- private helpers
+-- private helpers (cilp: coneInteriorLatticePoint helper functions)
 cilpExactInterior := (A, x, tStar) -> (
     -- A: matrix over ZZ, x: list of RR with A x <= -tStar, tStar > 0.
     -- With v = x/tStar, A v <= -1, so A round(s v) <= -s + |A_i|_1/2 < 0

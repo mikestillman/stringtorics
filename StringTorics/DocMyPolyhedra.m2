@@ -392,7 +392,7 @@ doc ///
     coneInteriorLatticePoint
     (coneInteriorLatticePoint, Matrix)
   Headline
-    find a lattice point in the interior of a cone, or a certificate that there is none
+    find a lattice point v with A v < 0, or a certificate that there is none
   Usage
     r = coneInteriorLatticePoint A
   Inputs
@@ -404,13 +404,11 @@ doc ///
       either $\{$@TO "true"@$, v\}$, $\{$@TO "false"@$, y\}$, or $\{$@TO "null"@$, L\}$, see below
   Description
     Text
-      This function decides whether there is a point $x \in \RR^n$ with $A_i x < 0$ for
-      every $i$, i.e., a point satisfying every inequality strictly.  We call such a point
-      an {\em interior point} of the cone.  This depends on the matrix $A$, not only on
-      the cone $C$: if $A$ has a zero row, there is no interior point, even though $C$
-      might be all of $\RR^n$.  If $A$ has no zero row, an interior point exists exactly
-      when $C$ is full dimensional, and then the interior points are the points of the
-      topological interior of $C$.
+      This function decides whether the system $A x < 0$ has a solution $x \in \RR^n$,
+      i.e., a point satisfying every inequality $A_i x \leq 0$ strictly.  If $A$ has no
+      zero row, this means that $C$ is full dimensional, and the solutions are the points
+      in the interior of $C$.  A zero row ($0 < 0$) has no solution, so then the answer is
+      always @TO "false"@.
 
       The answer is one of the following.
 
@@ -419,7 +417,7 @@ doc ///
 
       $\{$@TO "false"@$, y\}$: $y$ is a list of $m$ nonnegative integers, not all zero,
       with $y_1 A_1 + \cdots + y_m A_m = 0$.  By Gordan's theorem, such a $y$ exists exactly
-      when there is no interior point: if $A x < 0$, then $(y_1 A_1 + \cdots + y_m A_m) x < 0$.
+      when $A x < 0$ has no solution.
 
       $\{$@TO "null"@$, L\}$: the linear program could not be made exact (see below).
       $L$ is the floating point answer of the LP solver.  Only this answer is not certified.
@@ -430,31 +428,19 @@ doc ///
     Text
       If $C$ is not full dimensional, the answer is $\{$@TO "false"@$, y\}$.  Then
       $\sum_i y_i A_i x = 0$ for every $x \in C$, and since each $A_i x \leq 0$, every
-      inequality with $y_i > 0$ is an equality on all of $C$.  Here $C$ is the ray spanned by
-      $(0,1)$: the first two rows give $x_1 = 0$.
-    Example
-      A = matrix {{1,0}, {-1,0}, {0,-1}}
-      coneInteriorLatticePoint A
-    Text
-      In the first example below, $C$ lies in the plane $x_1 + 2 x_2 + 3 x_3 = 0$.  In the
-      second, $A$ has a zero row: the cone $C = \{x \mid x_1 + x_2 \leq 0\}$ is full
-      dimensional, but there is no interior point.
+      inequality with $y_i > 0$ is an equality on all of $C$.  Here $C$ lies in the plane
+      $x_1 + 2 x_2 + 3 x_3 = 0$, given by the first two rows.
     Example
       coneInteriorLatticePoint matrix {{1,2,3}, {-1,-2,-3}, {0,0,-1}, {0,-1,0}}
-      coneInteriorLatticePoint matrix {{0,0}, {1,1}}
     Text
       A matrix over $\QQ$ is allowed.  Each row is multiplied by a positive integer to clear
       denominators, which does not change the cone.
     Example
       coneInteriorLatticePoint matrix {{1/2,-1/3}, {-1,0}}
     Text
-      With no inequalities ($m = 0$), every point is an interior point, and the answer
-      is the zero vector.  If $n = 0$ and $m > 0$, each inequality reads $0 < 0$, so there
-      is no interior point (although the cone $\RR^0$ is open in $\RR^0$).
-    Example
-      coneInteriorLatticePoint map(ZZ^0, ZZ^3, 0)
-      coneInteriorLatticePoint map(ZZ^2, ZZ^0, 0)
-    Text
+      With no inequalities ($m = 0$), the answer is @TO "true"@, with $v$ the zero vector.
+      If $n = 0$ and $m > 0$, every row is zero, so the answer is @TO "false"@.
+
       {\bf The linear program.}  The function solves, with the LP solver {\tt glpk}, in
       floating point, the linear program: maximize $t$ subject to $A_i x \leq -t$ for every
       $i$, $-1 \leq x_j \leq 1$ for every $j$, and $t \geq 0$.  If the optimal value $t^*$ is
