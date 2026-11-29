@@ -283,6 +283,13 @@ findUnimodularComplement = (A, allowed) -> (
 --   what is being done for non-favorable here?
 -- todo: remove this version, once we make that we know how to avoid the problem
 --   of assuming that the glsm charge matrix has an identity block in it.
+-- Possible later modifications (2026-11-29):
+--   (a) make the 20000 tries and the 10^6 exhaustive-search limit of findUnimodularComplement
+--       options, through an exported computeGLSM(Q, Tries => ..., ExhaustiveLimit => ...,
+--       Force => ...) (degrees is a Core method, so it can't take options); maybe also
+--       Basis => B, a user-supplied basis (checked).
+--   (b) optionally LLL-reduce the degrees: G' = U*G has no identity block on B, so store U and
+--       convert wherever degree coordinates meet basis coordinates (gvInvariants, ...).
 computeGLSM = Q -> (
     -- input: Q:ReflexivePolytope
     -- consequences: fields "glsm", "basisIndices", "toricBasisIndices" are set, if they have not been set yet.
@@ -291,27 +298,67 @@ computeGLSM = Q -> (
     rayIndices := for i from 0 to #rays Q - 1 list if (faceDimensions Q)#i <= dimQ-2 then i else continue;
     raysToKeep := for i in rayIndices list (rays Q)#i;
     mLP := transpose matrix raysToKeep;
-    -- LLL does not change the GLSM below (it is normalized by D_good), nor which sets
-    -- are unimodular, but keeps the entries of D small (max |entry| 1 or 2, vs. up to 258).
-    D := transpose LLL syz mLP;
+    n := numcols mLP;
     nonfavsList := findTwoFaceInteriorDivisors Q;
     -- TODO: should nonfavsList be stashed into Q?
     nonfavs := for f in nonfavsList list f#0; -- list of indices of non-favorable divisors.
-    rest := sort toList(set(0..numcols D-1) - set nonfavs);
-    -- want good = B with |det D_B| = 1 and nonfavs in B; find its complement (dimQ rays).
+    rest := sort toList(set(0..n-1) - set nonfavs);
+    -- want good = B with |det D_B| = 1 and nonfavs in B, where the rows of D are a ZZ-basis of
+    -- the relations among the rays; find its complement comp (dimQ rays) instead.
     comp := findUnimodularComplement(mLP, rest);
-    if comp === null then error "computeGLSM: cannot find basis set including all the non-favorables";
+    if comp === null then error("computeGLSM: no basis of the divisor class group contains all ",
+        "the non-favorable divisors ", toString nonfavs, ", so basisIndices cannot be formed");
     good := sort toList(set rest - set comp) | nonfavs;
     H := hashTable nonfavsList;
     basind := flatten for i in good list if not H#?i then i else (
         g := H#i#0; -- genus of the 2-face
         for j from 0 to g list (i,j)
         );
-    GLSM := (D_good)^-1 * D;
+    -- The GLSM is the ZZ-basis of the relations among the rays which is the identity on the
+    -- columns good (it equals (D_good)^-1 * D, but that inverse can take 30 s at h11 = 200).
+    -- Its row for b in good is the relation e_b + (y on the columns comp), where
+    -- mLP_comp * y = - (ray b).  So we only need the dimQ x dimQ inverse of mLP_comp.
+    -- y is integral since |det D_good| = 1 (lift gives an error otherwise).
+    Y := entries lift(- (inverse sub(mLP_comp, QQ)) * sub(mLP_good, QQ), ZZ); -- row i: comp#i
+    posGood := hashTable apply(#good, k -> good#k => k);
+    posComp := hashTable apply(#comp, i -> comp#i => i);
     Q.cache#"basisIndices" = basind;
     Q.cache#"toricBasisIndices" = good;
-    Q.cache#"glsm" = entries transpose GLSM;
+    -- "glsm": the list of the degrees (columns of the GLSM) of the n toric divisors
+    Q.cache#"glsm" = for j from 0 to n-1 list (
+        if posGood#?j then for r from 0 to #good-1 list (if r == posGood#j then 1 else 0)
+        else Y#(posComp#j)
+        );
     )
+
+-- Maybe the new version?
+-- computeGLSM = Q -> (
+--     -- input: Q:ReflexivePolytope
+--     -- consequences: fields "glsm", "basisIndices", "toricBasisIndices" are set, if they have not been set yet.
+--     if Q.cache#?"glsm" then return;
+--     dimQ := dim Q;
+--     rayIndices := for i from 0 to #rays Q - 1 list if (faceDimensions Q)#i <= dimQ-2 then i else continue;
+--     raysToKeep := for i in rayIndices list (rays Q)#i;
+--     mLP := transpose matrix raysToKeep;
+--     -- D := transpose syz mLP; -- use LLL?
+--     D := transpose LLL syz mLP; -- which line should we use?
+--     nonfavsList := findTwoFaceInteriorDivisors Q;
+--     -- TODO: should nonfavsList be stashed into Q?
+--     nonfavs := for f in nonfavsList list f#0; -- list of indices of non-favorable divisors.
+--     rest := sort toList(set(0..numcols D-1) - set nonfavs);
+--     -- setstotry := for f in subsets(rest, numrows D - #nonfavs) list (f | nonfavs); -- really want to do these 1 by 1...?
+--     -- good := findSuitableSet(setstotry, D);
+--     -- if good === null then error "rats: cannot find basis set including all the non-favorables";
+--     H := hashTable nonfavsList;
+--     basind := flatten for i in good list if not H#?i then i else (
+--         g := H#i#0; -- genus of the 2-face
+--         for j from 0 to g list (i,j)
+--         );
+--     GLSM := (D_good)^-1 * D;
+--     Q.cache#"basisIndices" = basind;
+--     Q.cache#"toricBasisIndices" = good;
+--     Q.cache#"glsm" = entries transpose GLSM;
+--     )
 
 degrees ReflexivePolytope := List => Q -> (
     if not Q.cache#?"glsm" then computeGLSM Q;
