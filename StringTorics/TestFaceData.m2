@@ -5,7 +5,7 @@
   debug needsPackage "StringTorics"
 *-
 
-TEST /// -- reflexiveFaceData agrees with latticePoints, faceDimensions, annotatedFaces
+TEST /// -- reflexiveFaceData agrees with the older Polyhedra code, and with latticePoints etc of a ReflexivePolytope
   debug StringTorics
   for tope in {
       -- h11 = 2: the rays span a sublattice of index 3
@@ -40,9 +40,16 @@ TEST /// -- reflexiveFaceData agrees with latticePoints, faceDimensions, annotat
       H2 := reflexiveFaceDataFromPolar W;
       assert(H2#"polarVertices" === W);
       assert all({"vertices", "latticePoints", "faceDimensions", "minimalFaces", "annotatedFaces"}, k -> H2#k === H#k);
+      -- the same as the older code, using the Polyhedra package
+      (LP, LPdim) := latticePointsAndDimensions polytope Q;
+      assert(H#"latticePoints" === LP);
+      assert(H#"faceDimensions" === LPdim);
+      assert(H#"annotatedFaces" === annotatedFaces polytope Q);
+      -- and the same as the ReflexivePolytope functions, which use reflexiveFaceData
       assert(H#"latticePoints" === latticePoints Q);
       assert(H#"faceDimensions" === faceDimensions Q);
       assert(H#"annotatedFaces" === annotatedFaces Q);
+      assert(H#"polarVertices" === Q.cache#"polarVertices");
       -- each lattice point lies in the relative interior of its minimal face
       A := hashTable apply(H#"annotatedFaces", a -> a#1 => a);
       assert all(#H#"latticePoints", j -> (a := A#(H#"minimalFaces"#j); a#0 == H#"faceDimensions"#j and member(j, a#2)));
@@ -139,7 +146,7 @@ TEST /// -- reflexiveFaceData in dimensions 5 to 8, on polytopes of weight syste
   checkCounts(H', 8, 434)
   checkDual(H, H')
   Q = reflexivePolytope sort V;
-  assert((reflexiveFaceData sort V)#"annotatedFaces" === annotatedFaces Q)
+  assert((reflexiveFaceData sort V)#"annotatedFaces" === annotatedFaces polytope Q)
   -- d = 6: P3 x P3, q = {{4,1,1,1,1,0,0,0,0},{4,0,0,0,0,1,1,1,1}}: 16 vertices, 8 facets
   V = {{-1, -1, -1, -1, -1, -1}, {3, -1, -1, -1, -1, -1}, {-1, 3, -1, -1, -1, -1},
       {-1, -1, 3, -1, -1, -1}, {-1, -1, -1, 3, -1, -1}, {3, -1, -1, 3, -1, -1},

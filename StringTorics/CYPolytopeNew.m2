@@ -232,7 +232,7 @@ faceDimension(CYPolytopeNew, ZZ) := ZZ => (Q, indx) -> (
 dim CYPolytopeNew := ZZ => Q -> rank matrix vertices Q
 
 -- REVIEW
---computeRaysAndDimensions = method(Options => { InteriorFacets => false })
+computeRaysAndDimensions = method(Options => { InteriorFacets => false }) -- (2026-11-30) no longer used by ReflexivePolytope
 computeRaysAndDimensions CYPolytopeNew := opts -> Q -> (
     -- sets faceDimensions too,
     -- BUG: make sure points correspond to points

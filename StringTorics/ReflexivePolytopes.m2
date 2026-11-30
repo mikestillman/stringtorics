@@ -147,18 +147,35 @@ reflexivePolytope KSEntry := ReflexivePolytope => opts -> tope -> (
 
 vertices ReflexivePolytope := Q -> Q#"vertices"
 
-latticePoints ReflexivePolytope := Q -> (
-    if not Q.cache#?"latticePoints" then (
-        computeRaysAndDimensions Q;
+-- computeFaceData Q: computes the face data of Q with reflexiveFaceData (FaceData.m2), and
+-- stores it in Q.cache, under the keys "latticePoints", "faceDimensions", "annotatedFaces",
+-- "polarVertices", "minimalFaces".  Uses Q.cache#"polarVertices" if it is present.
+-- Some of these keys may already be set, e.g. when Q was read from a database string; these
+-- values are kept, after checking that they agree with the newly computed ones.
+-- The lattice points are: first the vertices (in the order vertices Q), then the others,
+-- sorted by the dimension of their minimal face, then lexicographically.
+faceDataKeys = {"latticePoints", "faceDimensions", "annotatedFaces", "polarVertices", "minimalFaces"}
+computeFaceData = method()
+computeFaceData ReflexivePolytope := Q -> (
+    if all(faceDataKeys, k -> Q.cache#?k) then return;
+    H := if Q.cache#?"polarVertices"
+         then reflexiveFaceData(vertices Q, Q.cache#"polarVertices")
+         else reflexiveFaceData vertices Q;
+    for k in faceDataKeys do (
+        if not Q.cache#?k then Q.cache#k = H#k
+        else if Q.cache#k =!= H#k then
+            error("computeFaceData: the cached value of \"" | k | "\" does not agree with the face data of the polytope");
         );
+    )
+
+latticePoints ReflexivePolytope := Q -> (
+    if not Q.cache#?"latticePoints" then computeFaceData Q;
     Q.cache#"latticePoints"
     )
 
 faceDimensions = method()
 faceDimensions ReflexivePolytope := Q -> (
-    if not Q.cache#?"latticePoints" then (
-        computeRaysAndDimensions Q;
-        );
+    if not Q.cache#?"faceDimensions" then computeFaceData Q;
     Q.cache#"faceDimensions"
     )
 
@@ -172,21 +189,10 @@ faceDimension(ReflexivePolytope, ZZ) := ZZ => (Q, indx) -> (
 
 dim ReflexivePolytope := ZZ => Q -> rank matrix vertices Q
 
-computeRaysAndDimensions = method(Options => { InteriorFacets => false })
-computeRaysAndDimensions ReflexivePolytope := opts -> Q -> (
-    -- sets faceDimensions too, 
-    P2 := polytope Q;
-    (LP, LPdim) := latticePointsAndDimensions P2;
-    Q.cache#"latticePoints" = LP;
-    Q.cache#"faceDimensions" = LPdim;
-    )
-
 rays ReflexivePolytope := List => { InteriorFacets => false } >> opts -> (Q -> (
-    if not Q.cache#?"latticePoints" then (
-        computeRaysAndDimensions Q; -- this keeps lattice points sorted in increasing face dimension, *always*
-        );
-    LP := Q.cache#"latticePoints";
-    LPdim := Q.cache#"faceDimensions";
+    -- the lattice points are sorted in increasing face dimension (after the vertices), *always*
+    LP := latticePoints Q;
+    LPdim := faceDimensions Q;
     dimQ := LPdim#-1; -- this is the dimension of the face containing the origin.
     topdim := if opts.InteriorFacets then dimQ - 1 else dimQ - 2;
     topval := position(LPdim, a -> a > topdim);
@@ -217,12 +223,7 @@ polytope ReflexivePolytope := Polyhedron => cyData -> polytope(cyData, "N")
 polar ReflexivePolytope := ReflexivePolytope => Q -> reflexivePolytope polytope(Q, "M")
 
 annotatedFaces ReflexivePolytope := Q -> (
-    if not Q.cache#?"annotatedFaces" then (
-        -- note: annotatedFaces uses the list of lattice points of P2, but that is the same as
-        -- the list of lattice points of Q
-        P2 := polytope(Q, "N");
-        Q.cache#"annotatedFaces" = annotatedFaces P2;
-        );
+    if not Q.cache#?"annotatedFaces" then computeFaceData Q;
     Q.cache#"annotatedFaces"
     )
 
@@ -647,12 +648,19 @@ findAllCYs ReflexivePolytope := List => opts -> Q -> (
 
 computeBasics = method()
 computeBasics ReflexivePolytope := Q -> (
-    computeRaysAndDimensions Q;
-    annotatedFaces Q; -- compute annotated faces
+    computeFaceData Q; -- lattice points, face dimensions, annotated faces
     computeGLSM Q;
     computeH11H21 Q;
     computeAutomorphisms Q;
     computeFRSTs Q; -- not FRVTs yet, that takes too long? TODO: which should be here?
+    )
+
+computePolytopeBasics = method()
+computePolytopeBasics ReflexivePolytope := Q -> (
+    computeFaceData Q; -- lattice points, face dimensions, annotated faces
+    computeGLSM Q;
+    computeH11H21 Q;
+    --computeAutomorphisms Q;
     )
 
 end--

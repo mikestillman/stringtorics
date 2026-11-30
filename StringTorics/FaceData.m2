@@ -1,6 +1,7 @@
 -- Face data of a reflexive polytope, computed from two incidence matrices.
--- (2026-11-29) Intended to replace, after testing, the computations of latticePoints,
--- faceDimensions and annotatedFaces for a ReflexivePolytope (ReflexivePolytopes.m2,
+-- (2026-11-30) Used by computeFaceData (ReflexivePolytopes.m2) for latticePoints,
+-- faceDimensions and annotatedFaces of a ReflexivePolytope.  It replaces the computations
+-- with the Polyhedra package (latticePointsAndDimensions and annotatedFaces of a Polyhedron,
 -- MyPolyhedra.m2), which locate each lattice point and each face separately.
 -- This file does not use the Polyhedra package.
 --
