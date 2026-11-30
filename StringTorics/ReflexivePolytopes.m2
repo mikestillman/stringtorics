@@ -112,13 +112,31 @@ reflexivePolytope String := ReflexivePolytope => opts -> str -> (
     Q1
     )
 
-reflexivePolytope List := ReflexivePolytope => opts -> vertices -> (
-    P2 := convexHull transpose matrix vertices;
-    reflexivePolytope(P2, opts)
+-- newReflexivePolytope(V, W, id): the ReflexivePolytope with vertices V (in this order), and
+-- with polar vertices W (stored in the cache, and used by computeFaceData, which checks them).
+-- id: an integer, or null (meaning 0).
+newReflexivePolytope = (V, W, id) -> (
+    Q := new ReflexivePolytope from {
+        symbol cache => new CacheTable,
+        "vertices" => V,
+        "id" => if id === null then 0 else id
+        };
+    Q.cache#"polarVertices" = W;
+    Q
     )
-reflexivePolytope Matrix := ReflexivePolytope => opts -> vertices -> (
-    P2 := convexHull vertices;
-    reflexivePolytope(P2, opts)
+
+-- `reflexivePolytope` List: the convex hull of a list of lattice points (lists of integers), which
+-- may include points that are not vertices.  The vertices are sorted.  Does not use Polyhedra:
+-- the vertices are computed as the polar of the polar.
+reflexivePolytope List := ReflexivePolytope => opts -> pts -> (
+    W := polarVerticesOfReflexive pts;
+    V := polarVerticesOfReflexive W;
+    newReflexivePolytope(V, W, opts.ID)
+    )
+-- `reflexivePolytope` Matrix: the columns are the lattice points.
+reflexivePolytope Matrix := ReflexivePolytope => opts -> pts -> (
+    if ring pts =!= ZZ then error "reflexivePolytope: expected a matrix over ZZ";
+    reflexivePolytope(entries transpose pts, opts)
     )
 
 -- cyPolytope: Deprecated
@@ -139,10 +157,11 @@ cyPolytope String := opts -> str -> reflexivePolytope(str, opts)
 
 reflexivePolytope KSEntry := ReflexivePolytope => opts -> tope -> (
     -- KSEntry is a Kreuzer-Skarke polytope entry, returned from
-    --   ReflexivePolytopesDB functions.
-    P1 := convexHull matrix tope;
-    P2 := polar P1;
-    reflexivePolytope(P2, opts, ID => label tope)
+    --   ReflexivePolytopesDB functions.  Its columns are the vertices of the polar of
+    --   the reflexive polytope we want (sorted here).
+    W := faceDataSort entries transpose matrix tope;
+    V := polarVerticesOfReflexive W;
+    newReflexivePolytope(V, W, label tope)
     )
 
 vertices ReflexivePolytope := Q -> Q#"vertices"
