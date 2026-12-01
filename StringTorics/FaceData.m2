@@ -224,8 +224,8 @@ faceDataLattice(List, ZZ, Function) := (F, n, dimOfFace) -> (
 -- reflexiveFaceLattice, and (e) right after each call to normaliz.
 reflexiveFaceData = method()
 reflexiveFaceData List := HashTable => V -> reflexiveFaceData(V, polarVerticesOfReflexive V)
-reflexiveFaceData(List, List) := HashTable => (V, Wlist) -> (
-    L := reflexiveFaceLattice(V, Wlist);
+reflexiveFaceData(List, List) := HashTable => (V, W) -> (
+    L := reflexiveFaceLattice(V, W);
     if instance(L, String) then error("reflexiveFaceData: ", L);
     reflexiveFaceData L
     )
@@ -235,18 +235,18 @@ reflexiveFaceData(List, List) := HashTable => (V, Wlist) -> (
 -- the vertex/facet incidences and the faces of P, from which reflexiveFaceData(HashTable)
 -- computes the rest of the face data (the lattice points of P and P*).  Computes no lattice points.
 reflexiveFaceLattice = method()
-reflexiveFaceLattice(List, List) := (V, Wlist) -> (
+reflexiveFaceLattice(List, List) := (V, W) -> (
     msg := faceDataPointsProblem(V, "the vertices");
     if msg =!= null then return msg;
-    msg = faceDataPointsProblem(Wlist, "the polar vertices");
+    msg = faceDataPointsProblem(W, "the polar vertices");
     if msg =!= null then return msg;
     d := #V#0;
-    if #Wlist#0 != d then return "the vertices and the polar vertices have different lengths";
+    if #W#0 != d then return "the vertices and the polar vertices have different lengths";
     r := #V;
-    s := #Wlist;
-    W := matrix Wlist; -- s x d, the facet normals of P
-    VM := transpose matrix V; -- d x r
-    WV := entries transpose(W * VM); -- r x s: WV#i#k = <w_k, v_i>
+    s := #W;
+    WM := matrix W; -- s x d: the rows are the polar vertices, the facet normals of P
+    VM := transpose matrix V; -- d x r: the columns are the vertices
+    WV := entries transpose(WM * VM); -- r x s: WV#i#k = <w_k, v_i>
     -- check (a)
     if any(WV, row -> any(row, a -> a < -1)) then
         return "some <w_k, v_i> < -1: the polar vertices do not lie in the polar";
@@ -255,13 +255,13 @@ reflexiveFaceLattice(List, List) := (V, Wlist) -> (
     -- facetFaces#k = {i : <w_k, v_i> = -1}, the vertices on the k-th facet
     facetFaces := apply(s, k -> select(r, i -> WV#i#k == -1));
     -- checks (b) and (c)
-    if any(facetsOfVertex, S -> rank W^S != d) then
+    if any(facetsOfVertex, S -> rank WM^S != d) then
         return "some v_i is not a vertex of the polytope with facet normals W";
     if any(facetFaces, f -> #f == 0 or rank matrix apply(V_f, v -> append(v, 1)) != d) then
         return "some w_k is not a vertex of the polar";
     rankCache := new MutableHashTable;
     dimOfFacetSet := S -> ( -- the dimension of the face of P with facet set S
-        if not rankCache#?S then rankCache#S = d - (if #S == 0 then 0 else rank W^S);
+        if not rankCache#?S then rankCache#S = d - (if #S == 0 then 0 else rank WM^S);
         rankCache#S);
     -- the face of P with facet set S: the vertices on all those facets (cached, as many lattice
     -- points have the same facet set)
@@ -286,7 +286,7 @@ reflexiveFaceLattice(List, List) := (V, Wlist) -> (
     faces = if s <= r then apply(faces, f -> (f, facetsOf f)) else apply(faces, S -> (faceOfFacetSet S, S));
     faces = append(faces, (allVertices, {}));
     hashTable {
-        "vertices" => V, "polarVertices" => Wlist, "W" => W, "VM" => VM,
+        "vertices" => V, "polarVertices" => W, "WM" => WM, "VM" => VM,
         "faces" => faces, "dimOfFacetSet" => dimOfFacetSet, "faceOfFacetSet" => faceOfFacetSet
         }
     )
@@ -294,17 +294,17 @@ reflexiveFaceLattice(List, List) := (V, Wlist) -> (
 -- reflexiveFaceData(L): L = reflexiveFaceLattice(V, W), a HashTable.  Returns reflexiveFaceData(V, W).
 reflexiveFaceData HashTable := HashTable => L -> (
     V := L#"vertices";
-    Wlist := L#"polarVertices";
-    W := L#"W";
+    W := L#"polarVertices";
+    WM := L#"WM";
     VM := L#"VM";
     faces := L#"faces";
     dimOfFacetSet := L#"dimOfFacetSet";
     faceOfFacetSet := L#"faceOfFacetSet";
     r := #V;
-    s := #Wlist;
+    s := #W;
     -- lattice points of P, with their facet sets and minimal faces
-    LP := latticePointsOfReflexive W;
-    WL := entries transpose(W * transpose matrix LP); -- one row per lattice point
+    LP := latticePointsOfReflexive WM;
+    WL := entries transpose(WM * transpose matrix LP); -- one row per lattice point
     lpFacets := apply(WL, row -> positions(row, a -> a == -1));
     lpDim := apply(lpFacets, S -> dimOfFacetSet S);
     -- order: the vertices in the order V, then the rest by (dim, point)
@@ -332,7 +332,7 @@ reflexiveFaceData HashTable := HashTable => L -> (
     LPM := latticePointsOfReflexive matrix V;
     LV := entries(matrix LPM * VM); -- one row per lattice point of P*
     -- check (e), for P*
-    polarPos := set Wlist;
+    polarPos := set W;
     if any(LV, row -> any(row, a -> a < -1)) or #select(LPM, m -> polarPos#?m) != s then
         error "reflexiveFaceData: the lattice points of the polar found are not consistent with the polar vertices";
     dualInteriorCount := tally apply(LV, row -> positions(row, a -> a == -1));
@@ -345,7 +345,7 @@ reflexiveFaceData HashTable := HashTable => L -> (
         );
     hashTable {
         "vertices" => V,
-        "polarVertices" => Wlist,
+        "polarVertices" => W,
         "latticePoints" => LP,
         "faceDimensions" => lpDim,
         "minimalFaces" => lpFace,
