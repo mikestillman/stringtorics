@@ -116,7 +116,8 @@ reflexivePolytope String := ReflexivePolytope => opts -> str -> (
 -- newReflexivePolytope(V, W, id): the ReflexivePolytope with vertices V (in this order), and
 -- with polar vertices W (stored in the cache, and used by computeFaceData, which checks them).
 -- id: an integer, or null (meaning 0).
-newReflexivePolytope = (V, W, id) -> (
+newReflexivePolytope = method()
+newReflexivePolytope(List, List, Thing) := ReflexivePolytope => (V, W, id) -> (
     Q := new ReflexivePolytope from {
         symbol cache => new CacheTable,
         "vertices" => V,
@@ -480,7 +481,8 @@ isomorphisms(ReflexivePolytope, ReflexivePolytope) := (P, Q) -> (
 -- automorphismData Q: the automorphism group of Q, from latticePolytopeAutomorphisms (FaceData.m2),
 -- using the vertices and the polar vertices of Q in their orders.  Not cached; instead this sets
 -- "automorphismGenerators" (matrices, as lists of rows) and "automorphismGroupOrder" in Q.cache.
-automorphismData = Q -> (
+automorphismData = method()
+automorphismData ReflexivePolytope := HashTable => Q -> (
     if not Q.cache#?"polarVertices" then Q.cache#"polarVertices" = polarVerticesOfReflexive vertices Q;
     W := Q.cache#"polarVertices";
     H := latticePolytopeAutomorphisms(vertices Q, W, toList(#W : 1));
@@ -490,15 +492,35 @@ automorphismData = Q -> (
     H
     )
 
-computeAutomorphisms = Q -> (
-    -- Q is a ReflexivePolytope
-    -- sets "automorphisms" (the sorted list of the matrices, as lists of rows) and
-    -- "autPermutations" (the same automorphisms, as permutations of the indices of rays Q)
-    -- in Q.cache, if they are not already there.
+-- The default for the option Limit of automorphisms and automorphismsAsPermutations: these give
+-- an error if the automorphism group has larger order (use automorphismGroupGenerators and
+-- automorphismGroupOrder for large groups).  The largest automorphism group of a reflexive
+-- polytope of dimension 4 has order 1152.
+automorphismLimitDefault = 10000
+
+-- computeAutomorphismMatrices(Q, Limit => n): sets "automorphisms" in Q.cache (the sorted list of
+-- the matrices, as lists of rows), if not already there.  Gives an error if the order of the group
+-- is larger than n.
+computeAutomorphismMatrices = method(Options => {Limit => automorphismLimitDefault})
+computeAutomorphismMatrices ReflexivePolytope := opts -> Q -> (
+    H := null; -- the group is computed at most once here
+    n := if Q.cache#?"automorphismGroupOrder" then Q.cache#"automorphismGroupOrder"
+         else if Q.cache#?"automorphisms" then #Q.cache#"automorphisms"
+         else (H = automorphismData Q; H#"order");
+    if n > opts.Limit then error("the automorphism group has order ", n, ", larger than Limit => ", opts.Limit,
+        "; use automorphismGroupGenerators and automorphismGroupOrder, or a larger Limit (e.g. Limit => infinity)");
     if not Q.cache#?"automorphisms" then (
-        H := automorphismData Q;
-        Q.cache#"automorphisms" = sort apply(allAutomorphisms H, g -> entries first automorphismMatrix(H, g));
+        if H === null then H = automorphismData Q;
+        -- (faceDataSort: sort is quadratic on nearly sorted lists, see FaceData.m2)
+        Q.cache#"automorphisms" = faceDataSort apply(allAutomorphisms H, g -> entries first automorphismMatrix(H, g));
         );
+    )
+
+-- computeAutomorphisms(Q, Limit => n): sets "automorphisms" and "autPermutations" (the same
+-- automorphisms, as permutations of the indices of rays Q) in Q.cache, if not already there.
+computeAutomorphisms = method(Options => {Limit => automorphismLimitDefault})
+computeAutomorphisms ReflexivePolytope := opts -> Q -> (
+    computeAutomorphismMatrices(Q, Limit => opts.Limit);
     if not Q.cache#?"autPermutations" then (
         R := rays Q;
         RM := transpose matrix R;
@@ -508,8 +530,8 @@ computeAutomorphisms = Q -> (
         );
     )
 
-automorphisms ReflexivePolytope := Q -> (
-    computeAutomorphisms Q;
+automorphisms ReflexivePolytope := {Limit => automorphismLimitDefault} >> opts -> Q -> (
+    computeAutomorphismMatrices(Q, Limit => opts.Limit);
     Q.cache#"automorphisms"
     )
 
@@ -527,9 +549,9 @@ automorphismGroupOrder ReflexivePolytope := ZZ => Q -> (
     else (automorphismData Q)#"order"
     )
 
-automorphismsAsPermutations = method()
-automorphismsAsPermutations ReflexivePolytope := Q -> (
-    computeAutomorphisms Q;
+automorphismsAsPermutations = method(Options => true)
+automorphismsAsPermutations ReflexivePolytope := {Limit => automorphismLimitDefault} >> opts -> Q -> (
+    computeAutomorphisms(Q, Limit => opts.Limit);
     Q.cache#"autPermutations"
     )
 

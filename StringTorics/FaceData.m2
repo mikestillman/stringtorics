@@ -83,7 +83,8 @@
 -- what normaliz and toList of a set of small integers produce: sorting the 24310 lattice
 -- points of an 8 dimensional simplex took 95 seconds.  We first shuffle L, by a fixed
 -- permutation (from a linear congruential generator, so as not to change the state of random).
-faceDataSort = L -> (
+faceDataSort = method()
+faceDataSort List := List => L -> (
     n := #L;
     if n < 100 then return sort L;
     perm := new MutableList from toList(0..n-1);
@@ -99,7 +100,8 @@ faceDataSort = L -> (
 -- faceDataCheckPoints(L, fcn, what): L should be a nonempty list of distinct lists of integers,
 -- all of the same length d >= 1, spanning QQ^d.  Returns d, or gives an error, naming the
 -- function fcn and describing L as what.
-faceDataCheckPoints = (L, fcn, what) -> (
+faceDataCheckPoints = method()
+faceDataCheckPoints(Thing, String, String) := ZZ => (L, fcn, what) -> (
     if not instance(L, List) or #L == 0
        or not all(L, v -> instance(v, List) and all(v, a -> instance(a, ZZ)))
     then error(fcn, ": expected ", what, " to be a nonempty list of lists of integers");
@@ -114,7 +116,8 @@ faceDataCheckPoints = (L, fcn, what) -> (
 
 -- latticePointsOfReflexive(W): the lattice points of {x | <w, x> >= -1 for the rows w of W},
 -- a list of lists, in no particular order.  W: a matrix over ZZ (rows: the vertices of P*).
-latticePointsOfReflexive = W -> (
+latticePointsOfReflexive = method()
+latticePointsOfReflexive Matrix := List => W -> (
     -- normalizLatticePoints(A, b) gives the lattice points of A x <= b (as columns)
     entries transpose normalizLatticePoints(- W, matrix toList(numrows W : {1}))
     )
@@ -124,7 +127,8 @@ latticePointsOfReflexive = W -> (
 -- the polar P*, as a sorted list of lists.  Gives an error if P is not full dimensional, if the
 -- origin is not in its interior, or if P is not reflexive.  The result is not checked here
 -- (reflexiveFaceData(V, W) checks it).
-polarVerticesOfReflexive = V -> (
+polarVerticesOfReflexive = method()
+polarVerticesOfReflexive List := List => V -> (
     faceDataCheckPoints(V, "polarVerticesOfReflexive", "the points");
     -- the extreme rays y = (w, c) of {y | <y, (v_i, 1)> >= 0 for all i}, as rows
     A := matrix apply(V, v -> append(v, 1));
@@ -144,7 +148,8 @@ polarVerticesOfReflexive = V -> (
 -- intersected with each facet once; the intersections of dimension dimOf a - 1 are the
 -- facets of a, which are used for the check (d), calling latticeError() if it fails.
 -- The cost is about (number of faces) * #F set intersections.
-faceDataLattice = (F, n, dimOfFace, latticeError) -> (
+faceDataLattice = method()
+faceDataLattice(List, ZZ, Function, Function) := List => (F, n, dimOfFace, latticeError) -> (
     dimCache := new MutableHashTable;
     dimOf := f -> (
         if not dimCache#?f then dimCache#f = dimOfFace f;
@@ -304,7 +309,8 @@ reflexiveFaceData(List, List) := HashTable => (V, Wlist) -> (
 -- polytope P (e.g. the vertices of a Kreuzer-Skarke entry: matrix tope has them as columns).
 -- Returns reflexiveFaceData(V, W), with V the vertices of P, sorted (as in vertices Q for
 -- Q = reflexivePolytope tope).
-reflexiveFaceDataFromPolar = W -> reflexiveFaceData(polarVerticesOfReflexive W, W)
+reflexiveFaceDataFromPolar = method()
+reflexiveFaceDataFromPolar List := HashTable => W -> reflexiveFaceData(polarVerticesOfReflexive W, W)
 
 -- Automorphisms of a lattice polytope (2026-11-30).
 --
@@ -337,7 +343,8 @@ reflexiveFaceDataFromPolar = W -> reflexiveFaceData(polarVerticesOfReflexive W, 
 --   "order": the order of G
 --   "facetGenerators": the permutations of the facet indices induced by the generators
 -- and also the data needed by automorphismMatrix and allAutomorphisms.
-latticePolytopeAutomorphisms = (V, U, b) -> (
+latticePolytopeAutomorphisms = method()
+latticePolytopeAutomorphisms(List, List, List) := HashTable => (V, U, b) -> (
     fcn := "latticePolytopeAutomorphisms";
     d := faceDataCheckPoints(V, fcn, "the vertices");
     r := #V;
@@ -425,23 +432,31 @@ latticePolytopeAutomorphisms = (V, U, b) -> (
         "facetGenerators" => apply(gens, g -> apply(facetVerts, f -> facetIndex#(sort g_f))),
         "vertices" => V,
         "homogenizedVertices" => VhT,
-        "inverseBase" => HbInv
+        -- the inverse of the base matrix, as (an integer matrix) / (a positive integer)
+        "inverseBase" => (
+            dt := lcm apply(flatten entries HbInv, denominator);
+            (lift(dt * HbInv, ZZ), dt))
         }
     )
 
 -- automorphismMatrix(H, g): H the result of latticePolytopeAutomorphisms, g a vertex permutation
 -- in the group.  Returns (M, t), with M a d x d and t a d x 1 matrix over ZZ, such that the
 -- automorphism is x |-> M x + t.
-automorphismMatrix = (H, g) -> (
+automorphismMatrix = method()
+automorphismMatrix(HashTable, List) := Sequence => (H, g) -> (
+    -- (in integer arithmetic, which is about twice as fast as over QQ)
     VhT := H#"homogenizedVertices";
-    A := lift((VhT_(g_(H#"base")) ** QQ) * H#"inverseBase", ZZ);
-    d := numrows A - 1;
-    (A_{0..d-1}^{0..d-1}, A_{d}^{0..d-1})
+    (Badj, dt) := H#"inverseBase";
+    A := entries(VhT_(g_(H#"base")) * Badj);
+    d := #A - 1;
+    A = matrix apply(take(A, d), row -> apply(row, a -> a // dt));
+    (A_{0..d-1}, A_{d})
     )
 
 -- allAutomorphisms H: all the elements of the group, as vertex permutations, from the transversals
 -- (the products t_0 t_1 ... t_d).  The list has length H#"order".
-allAutomorphisms = H -> (
+allAutomorphisms = method()
+allAutomorphisms HashTable := List => H -> (
     T := H#"transversals";
     E := last T;
     for i in reverse(0..#T-2) do

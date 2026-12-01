@@ -501,8 +501,8 @@ isomorphisms(Polyhedron, Polyhedron, List, List) := (P, Q, annotatedFacesP, anno
 isomorphisms(Polyhedron, Polyhedron) := (P, Q) ->
     isomorphisms(P, Q, annotatedFaces P, annotatedFaces Q)
 
-automorphisms = method()
-automorphisms Polyhedron := P -> isomorphisms(P, P)
+automorphisms = method(Options => true) -- (ReflexivePolytope has the option Limit)
+automorphisms Polyhedron := {} >> opts -> P -> isomorphisms(P, P)
 
 ///
 -- This is code to test where things stand for speed.

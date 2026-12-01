@@ -507,7 +507,10 @@ doc ///
       the vertex set of $Q$ to itself, sorted.  The results are cached.
 
       For large groups, use @TO automorphismGroupGenerators@ and @TO automorphismGroupOrder@,
-      which do not list the whole group.
+      which do not list the whole group.  The option {\tt Limit} (default 10000) bounds the
+      order of the group to be listed: if the group is larger, this gives an error.  Use for
+      example {\tt automorphisms(Q, Limit => infinity)} to list it anyway.  (The largest
+      automorphism group of a reflexive polytope of dimension 4 has order 1152.)
     Example
       A = transpose matrix {
            {-1, -1, 0}, {-1, -1, 2}, {-1, 1, -1}, {-1, 1, 1},
@@ -556,7 +559,8 @@ doc ///
 
       For example, the polytope whose polar is the simplex of the quintic threefold has the
       symmetric group $S_5$ as automorphism group.  In dimension 9, the analogous group is
-      $S_{10}$, of order 3628800, too large to list.
+      $S_{10}$, of order 3628800, too large to list: @TO (automorphisms, ReflexivePolytope)@
+      gives an error here, unless its option {\tt Limit} is large enough.
     Example
       V = {{4,-1,-1,-1}, {-1,4,-1,-1}, {-1,-1,4,-1}, {-1,-1,-1,4}, {-1,-1,-1,-1}};
       Q = polar reflexivePolytope V
@@ -593,6 +597,9 @@ doc ///
 
       For each automorphism matrix $M$, the corresponding permutation $\sigma$ satisfies:
       $M \cdot v_i = v_{\sigma(i)}$, where $v_i$ are the rays of $Q$.
+
+      As for @TO (automorphisms, ReflexivePolytope)@, the option {\tt Limit} (default 10000)
+      bounds the order of the group: if it is larger, this gives an error.
     Example
       A = transpose matrix {
            {-1, -1, 0}, {-1, -1, 2}, {-1, 1, -1}, {-1, 1, 1},

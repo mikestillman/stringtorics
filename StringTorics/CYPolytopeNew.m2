@@ -450,13 +450,13 @@ computeAutomorphismsNew = Q -> (
     )
 
 -- REVIEW
-automorphisms CYPolytopeNew := Q -> (
+automorphisms CYPolytopeNew := {} >> opts -> Q -> (
     computeAutomorphismsNew Q;
     Q.cache#"automorphisms"
     )
 --automorphismsAsPermutations = method()
 -- REVIEW
-automorphismsAsPermutations CYPolytopeNew := Q -> (
+automorphismsAsPermutations CYPolytopeNew := {} >> opts -> Q -> (
     computeAutomorphismsNew Q;
     Q.cache#"autPermutations"
     )

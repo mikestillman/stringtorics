@@ -294,4 +294,19 @@ TEST /// -- latticePolytopeAutomorphisms, and automorphisms of a ReflexivePolyto
   -- preserve the pairing with the polar vertices, but only 6 of them come from lattice maps.
   Q = reflexivePolytope (kreuzerSkarke 2)#1;
   assert(automorphismGroupOrder Q == 6)
+  -- the whole group is listed only if its order is at most Limit (default 10000)
+  V = apply(8, i -> apply(7, j -> if i == j+1 then 7 else -1)); -- the polar has group S_8, of order 40320
+  Q = polar reflexivePolytope V;
+  assert(automorphismGroupOrder Q == 40320)
+  assert(#automorphismGroupGenerators Q <= 8)
+  assert(try (automorphisms Q; false) else true)
+  assert(try (automorphismsAsPermutations Q; false) else true)
+  assert(try (automorphisms(Q, Limit => 1000); false) else true)
+  assert(not Q.cache#?"automorphisms")
+  Q = polar reflexivePolytope apply(5, i -> apply(4, j -> if i == j+1 then 4 else -1)); -- S_5
+  assert(try (automorphisms(Q, Limit => 100); false) else true)
+  assert(#automorphisms(Q, Limit => 120) == 120)
+  Q = reflexivePolytope (kreuzerSkarke 2)#1;
+  assert(try (automorphisms(Q, Limit => 5); false) else true)
+  assert(#automorphisms(Q, Limit => 6) == 6)
 ///
