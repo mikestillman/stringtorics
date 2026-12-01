@@ -102,6 +102,8 @@ export {
     "latticePointsAndDimensions",
     "automorphisms",
     "automorphismsAsPermutations",
+    "automorphismGroupGenerators",
+    "automorphismGroupOrder",
 
     -- current triangulation code for ReflexivePolytope type...
     "isTriangulationOfPolytope",

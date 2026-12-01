@@ -305,3 +305,146 @@ reflexiveFaceData(List, List) := HashTable => (V, Wlist) -> (
 -- Returns reflexiveFaceData(V, W), with V the vertices of P, sorted (as in vertices Q for
 -- Q = reflexivePolytope tope).
 reflexiveFaceDataFromPolar = W -> reflexiveFaceData(polarVerticesOfReflexive W, W)
+
+-- Automorphisms of a lattice polytope (2026-11-30).
+--
+-- latticePolytopeAutomorphisms(V, U, b): P is the full dimensional lattice polytope with
+-- vertices V (a list of r distinct lists of integers, of length d) and facets <u_k, x> >= -b_k,
+-- where U is the list of the u_k and b the list of the b_k (for a reflexive P: U = the
+-- vertices of the polar, and all b_k = 1).  Computes the group of lattice automorphisms of P,
+-- i.e. of the affine maps x |-> M x + t with M in GL_d(ZZ), t in ZZ^d, mapping P to itself.
+-- (If the origin is the only interior lattice point of P, e.g. if P is reflexive, then t = 0.)
+-- Group elements are represented by the permutations g of the vertex indices they induce
+-- (g#i = j means v_i |-> v_j); automorphismMatrix gives (M, t).
+--
+-- Method.  An automorphism permutes the vertices and the facets, preserving the slack matrix
+-- S_ik = <u_k, v_i> + b_k, and is determined by the images of d+1 affinely independent
+-- vertices b_0..b_d (the "base").  With G_i the subgroup fixing b_0..b_(i-1) (so G_0 = G and
+-- G_(d+1) = 1), the orbit of b_i under G_i is found for i = d, ..., 0: a vertex c is in it
+-- if it is in the orbit under the generators found so far (which all lie in G_i), or else if
+-- a search finds an automorphism fixing b_0..b_(i-1) and mapping b_i to c, which is then
+-- added to the generators.  The search assigns images to b_(i+1)..b_d, among vertices with
+-- the same slack row up to order, and with the same slack pairs as already assigned vertices;
+-- a complete assignment gives a rational affine map, which is kept if it is integral and maps
+-- the vertices to the vertices.  The order of G is the product of the orbit sizes, and each
+-- element is uniquely a product t_0 t_1 ... t_d of transversal elements (t_i in G_i, one for
+-- each point of the orbit of b_i).  The work is about the sum of the orbit sizes, not |G|.
+--
+-- Returns a HashTable with keys
+--   "base": the vertex indices b_0..b_d
+--   "generators": a list of vertex permutations generating G (empty if G is trivial)
+--   "transversals": a list of d+1 lists of vertex permutations, as above
+--   "order": the order of G
+--   "facetGenerators": the permutations of the facet indices induced by the generators
+-- and also the data needed by automorphismMatrix and allAutomorphisms.
+latticePolytopeAutomorphisms = (V, U, b) -> (
+    fcn := "latticePolytopeAutomorphisms";
+    d := faceDataCheckPoints(V, fcn, "the vertices");
+    r := #V;
+    s := #U;
+    if s != #b or any(U, u -> #u != d) then error(fcn, ": expected facet data of matching lengths");
+    S := entries(matrix V * transpose matrix U + matrix toList(r : b)); -- r x s
+    if any(S, row -> any(row, a -> a < 0)) then error(fcn, ": some vertex is not in the polytope");
+    -- the vertices on each facet; and facet indices by vertex set
+    facetVerts := apply(s, k -> select(r, i -> S#i#k == 0));
+    facetIndex := hashTable apply(s, k -> facetVerts#k => k);
+    if #facetIndex != s then error(fcn, ": two facets have the same vertices");
+    -- vertex invariants: the slack row up to order; and the vertices with each invariant
+    inv := apply(S, row -> tally row);
+    classOf := apply(r, i -> select(r, j -> inv#j === inv#i));
+    -- pair invariants (cached): the slack pairs of v_i and v_j, up to order
+    pairCache := new MutableHashTable;
+    pairInv := (i, j) -> (
+        if not pairCache#?(i,j) then pairCache#(i,j) = tally apply(s, k -> (S#i#k, S#j#k));
+        pairCache#(i,j));
+    -- the base: affinely independent vertices, preferring small classes
+    Vh := apply(V, v -> append(v, 1));
+    base := {};
+    for i in apply(sort apply(r, i -> {#classOf#i, i}), last) do (
+        if #base == d+1 then break;
+        if rank matrix append(Vh_base, Vh#i) > #base then base = append(base, i));
+    if #base != d+1 then error(fcn, ": the vertices are not full dimensional");
+    VhT := transpose matrix Vh; -- (d+1) x r
+    HbInv := inverse(VhT_base ** QQ);
+    vertexIndex := hashTable apply(r, i -> V#i => i);
+    -- the vertex permutation of the affine map sending the base to imgs, or null
+    mapOf := imgs -> (
+        A := (VhT_imgs ** QQ) * HbInv;
+        if any(flatten entries A, a -> denominator a != 1) then return null;
+        img := entries transpose(lift(A, ZZ) * VhT);
+        g := for p in img list (
+            q := drop(p, -1);
+            if vertexIndex#?q then vertexIndex#q else return null);
+        if #unique g != r then null else g);
+    -- search for an automorphism mapping base#j to imgs#j for j < #imgs
+    extend := imgs -> (
+        j := #imgs;
+        if j == d+1 then return mapOf imgs;
+        p := base#j;
+        for q in classOf#p do (
+            if member(q, imgs) then continue;
+            if not all(j, a -> pairInv(base#a, p) === pairInv(imgs#a, q)) then continue;
+            g := extend append(imgs, q);
+            if g =!= null then return g;
+            );
+        null);
+    compose := (g, h) -> apply(h, y -> g#y); -- g after h
+    identity := toList(0..r-1);
+    -- the orbit of p under the group generated by gens, with a transversal
+    orbitTransversal := (p, gens) -> (
+        T := new MutableHashTable from {p => identity};
+        queue := {p};
+        while #queue > 0 do queue = flatten for x in queue list for g in gens list (
+            y := g#x;
+            if T#?y then continue;
+            T#y = compose(g, T#x);
+            y);
+        T);
+    gens := {};
+    transversals := new MutableList from toList(d+1 : null);
+    for i in reverse(0..d) do (
+        bi := base#i;
+        fixed := take(base, i);
+        T := orbitTransversal(bi, gens);
+        for c in classOf#bi do (
+            if T#?c then continue;
+            if not all(i, a -> pairInv(base#a, bi) === pairInv(base#a, c)) then continue;
+            g := extend append(fixed, c);
+            if g =!= null then (
+                gens = append(gens, g);
+                T = orbitTransversal(bi, gens));
+            );
+        transversals#i = apply(sort keys T, c -> T#c);
+        );
+    transversals = toList transversals;
+    hashTable {
+        "base" => base,
+        "generators" => gens,
+        "transversals" => transversals,
+        "order" => product(transversals, T -> #T),
+        "facetGenerators" => apply(gens, g -> apply(facetVerts, f -> facetIndex#(sort g_f))),
+        "vertices" => V,
+        "homogenizedVertices" => VhT,
+        "inverseBase" => HbInv
+        }
+    )
+
+-- automorphismMatrix(H, g): H the result of latticePolytopeAutomorphisms, g a vertex permutation
+-- in the group.  Returns (M, t), with M a d x d and t a d x 1 matrix over ZZ, such that the
+-- automorphism is x |-> M x + t.
+automorphismMatrix = (H, g) -> (
+    VhT := H#"homogenizedVertices";
+    A := lift((VhT_(g_(H#"base")) ** QQ) * H#"inverseBase", ZZ);
+    d := numrows A - 1;
+    (A_{0..d-1}^{0..d-1}, A_{d}^{0..d-1})
+    )
+
+-- allAutomorphisms H: all the elements of the group, as vertex permutations, from the transversals
+-- (the products t_0 t_1 ... t_d).  The list has length H#"order".
+allAutomorphisms = H -> (
+    T := H#"transversals";
+    E := last T;
+    for i in reverse(0..#T-2) do
+        E = flatten for t in T#i list for e in E list apply(e, y -> t#y); -- t after e
+    E
+    )

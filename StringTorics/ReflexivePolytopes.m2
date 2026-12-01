@@ -25,6 +25,7 @@ ReflexivePolytopeCache = {
     -- these fields may or may not exist in a specific CYPolytope object.
     "latticePoints" => {value, toString, List},
     "faceDimensions" => {value, toString, List},
+    "polarVertices" => {value, toString, List},
     "favorable" => {value, toString, Boolean},
     "h11" => {value, toString, ZZ},
     "h21" => {value, toString, ZZ},
@@ -139,6 +140,22 @@ reflexivePolytope Matrix := ReflexivePolytope => opts -> pts -> (
     reflexivePolytope(entries transpose pts, opts)
     )
 
+-- `reflexivePolytope`(V, W): V is the list of the vertices of a reflexive polytope, and W the list
+-- of the vertices of its polar, each in the order to be used (e.g. to match other computations).
+-- Only the shapes are checked here; V and W are checked exactly when the face data is first
+-- computed (computeFaceData, which calls reflexiveFaceData(V, W)).
+reflexivePolytope(List, List) := ReflexivePolytope => opts -> (V, W) -> (
+    fcn := "reflexivePolytope";
+    if faceDataCheckPoints(V, fcn, "the vertices") != faceDataCheckPoints(W, fcn, "the polar vertices") then
+        error(fcn, ": the vertices and the polar vertices have different lengths");
+    newReflexivePolytope(V, W, opts.ID)
+    )
+-- `reflexivePolytope`(V, W), with V and W matrices over ZZ, whose columns are the points.
+reflexivePolytope(Matrix, Matrix) := ReflexivePolytope => opts -> (V, W) -> (
+    if ring V =!= ZZ or ring W =!= ZZ then error "reflexivePolytope: expected matrices over ZZ";
+    reflexivePolytope(entries transpose V, entries transpose W, opts)
+    )
+
 -- cyPolytope: Deprecated
 cyPolytope = method(Options => options reflexivePolytope)
 cyPolytope List := ReflexivePolytope => opts -> vertices -> (
@@ -239,7 +256,13 @@ polytope(ReflexivePolytope, String) := Polyhedron => (Q, which) -> (
     )
 polytope ReflexivePolytope := Polyhedron => cyData -> polytope(cyData, "N")
 
-polar ReflexivePolytope := ReflexivePolytope => Q -> reflexivePolytope polytope(Q, "M")
+-- polar Q: the vertices of polar Q are the polar vertices of Q, in the same order, and vice versa.
+-- (If Q was made from a Polyhedron, its polar vertices are computed here, and sorted.)
+-- The id of polar Q is 0.
+polar ReflexivePolytope := ReflexivePolytope => Q -> (
+    if not Q.cache#?"polarVertices" then Q.cache#"polarVertices" = polarVerticesOfReflexive vertices Q;
+    newReflexivePolytope(Q.cache#"polarVertices", vertices Q, null)
+    )
 
 annotatedFaces ReflexivePolytope := Q -> (
     if not Q.cache#?"annotatedFaces" then computeFaceData Q;
@@ -454,33 +477,56 @@ isomorphisms(ReflexivePolytope, ReflexivePolytope) := (P, Q) -> (
     isomorphisms(polytope P, polytope Q, annotatedFaces P, annotatedFaces Q)
     )
 
+-- automorphismData Q: the automorphism group of Q, from latticePolytopeAutomorphisms (FaceData.m2),
+-- using the vertices and the polar vertices of Q in their orders.  Not cached; instead this sets
+-- "automorphismGenerators" (matrices, as lists of rows) and "automorphismGroupOrder" in Q.cache.
+automorphismData = Q -> (
+    if not Q.cache#?"polarVertices" then Q.cache#"polarVertices" = polarVerticesOfReflexive vertices Q;
+    W := Q.cache#"polarVertices";
+    H := latticePolytopeAutomorphisms(vertices Q, W, toList(#W : 1));
+    -- Q is reflexive, so each automorphism fixes the origin: x |-> M x
+    Q.cache#"automorphismGenerators" = apply(H#"generators", g -> entries first automorphismMatrix(H, g));
+    Q.cache#"automorphismGroupOrder" = H#"order";
+    H
+    )
+
 computeAutomorphisms = Q -> (
     -- Q is a ReflexivePolytope
-    -- this functions sets "automorphisms" and "autPermutations" in Q.cache, if needed.
-    -- We are setting both versions at once.
-    -- This could be slower, if so, we should change that.
-    if Q.cache#?"automorphisms" then return;
-    Q.cache#"automorphisms" = (
-        P := polytope(Q, "N");
-        auts := isomorphisms(Q, Q);
-        G := sort for x in auts list entries x;
-        G
+    -- sets "automorphisms" (the sorted list of the matrices, as lists of rows) and
+    -- "autPermutations" (the same automorphisms, as permutations of the indices of rays Q)
+    -- in Q.cache, if they are not already there.
+    if not Q.cache#?"automorphisms" then (
+        H := automorphismData Q;
+        Q.cache#"automorphisms" = sort apply(allAutomorphisms H, g -> entries first automorphismMatrix(H, g));
         );
-    Q.cache#"autPermutations" = (
-        raysQ := rays Q;
-        raysMatrices := for v in rays Q list transpose matrix {v};
-        raysHash := hashTable for i from 0 to #raysMatrices - 1 list raysMatrices#i => i;
-        for g in G list (
-            m := matrix g;
-            for v in raysMatrices list raysHash#(m * v)
-            )
-        ); 
+    if not Q.cache#?"autPermutations" then (
+        R := rays Q;
+        RM := transpose matrix R;
+        rayIndex := hashTable apply(#R, i -> R#i => i);
+        Q.cache#"autPermutations" = apply(Q.cache#"automorphisms", g ->
+            apply(entries transpose(matrix g * RM), v -> rayIndex#v));
+        );
     )
 
 automorphisms ReflexivePolytope := Q -> (
     computeAutomorphisms Q;
     Q.cache#"automorphisms"
     )
+
+-- generators of the automorphism group of Q, as matrices (lists of rows), as in automorphisms Q
+automorphismGroupGenerators = method()
+automorphismGroupGenerators ReflexivePolytope := List => Q -> (
+    if not Q.cache#?"automorphismGenerators" then automorphismData Q;
+    Q.cache#"automorphismGenerators"
+    )
+
+automorphismGroupOrder = method()
+automorphismGroupOrder ReflexivePolytope := ZZ => Q -> (
+    if Q.cache#?"automorphismGroupOrder" then Q.cache#"automorphismGroupOrder"
+    else if Q.cache#?"automorphisms" then #Q.cache#"automorphisms"
+    else (automorphismData Q)#"order"
+    )
+
 automorphismsAsPermutations = method()
 automorphismsAsPermutations ReflexivePolytope := Q -> (
     computeAutomorphisms Q;

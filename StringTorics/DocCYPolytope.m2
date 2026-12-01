@@ -504,7 +504,10 @@ doc ///
   Description
     Text
       Returns the list of all integer matrices $M$ (given as lists of rows) such that $M$ maps
-      the vertex set of $Q$ to itself.  The results are cached.
+      the vertex set of $Q$ to itself, sorted.  The results are cached.
+
+      For large groups, use @TO automorphismGroupGenerators@ and @TO automorphismGroupOrder@,
+      which do not list the whole group.
     Example
       A = transpose matrix {
            {-1, -1, 0}, {-1, -1, 2}, {-1, 1, -1}, {-1, 1, 1},
@@ -515,6 +518,57 @@ doc ///
       automorphisms Q
   SeeAlso
     (automorphisms, Polyhedron)
+    automorphismsAsPermutations
+    automorphismGroupGenerators
+    automorphismGroupOrder
+///
+
+doc ///
+  Key
+    automorphismGroupGenerators
+    (automorphismGroupGenerators, ReflexivePolytope)
+    automorphismGroupOrder
+    (automorphismGroupOrder, ReflexivePolytope)
+  Headline
+    generators and order of the automorphism group of a reflexive polytope
+  Usage
+    L = automorphismGroupGenerators Q
+    n = automorphismGroupOrder Q
+  Inputs
+    Q:ReflexivePolytope
+  Outputs
+    L:List
+      of matrices (each a list of rows) generating the group of lattice automorphisms of $Q$
+    n:ZZ
+      the order of this group
+  Description
+    Text
+      These give the group of lattice automorphisms of $Q$ (the integer matrices mapping $Q$
+      to itself, as listed by @TO (automorphisms, ReflexivePolytope)@) without listing all of
+      its elements, so they are useful when the group is large.  The list of generators is
+      empty if the group is trivial.
+
+      An automorphism permutes the vertices of $Q$ and the vertices of its polar, preserving
+      the matrix of pairings between them, and is determined by the images of a basis among
+      the vertices.  The group is found one basis vertex at a time (a stabilizer chain), so
+      that the work is about the sum of the orbit sizes, rather than the order of the group.
+      The vertices and the polar vertices may be in any order, e.g. as given to {\tt reflexivePolytope(V, W)}.
+
+      For example, the polytope whose polar is the simplex of the quintic threefold has the
+      symmetric group $S_5$ as automorphism group.  In dimension 9, the analogous group is
+      $S_{10}$, of order 3628800, too large to list.
+    Example
+      V = {{4,-1,-1,-1}, {-1,4,-1,-1}, {-1,-1,4,-1}, {-1,-1,-1,4}, {-1,-1,-1,-1}};
+      Q = polar reflexivePolytope V
+      apply(automorphismGroupGenerators Q, matrix)
+      automorphismGroupOrder Q
+      #automorphisms Q
+      d = 9;
+      V9 = apply(d+1, i -> apply(d, j -> if i == j then d else -1));
+      Q9 = polar reflexivePolytope V9;
+      elapsedTime automorphismGroupOrder Q9
+  SeeAlso
+    (automorphisms, ReflexivePolytope)
     automorphismsAsPermutations
 ///
 

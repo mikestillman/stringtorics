@@ -186,3 +186,112 @@ TEST /// -- reflexiveFaceData in dimensions 5 to 8, on polytopes of weight syste
   checkCounts(H', 13, 3^6)
   checkDual(H, H')
 ///
+
+TEST /// -- ReflexivePolytope constructors: (V, W), polar, and polarVertices in dump
+  debug StringTorics
+  tope = KSEntry "4 9  M:22 9 N:14 8 H:10,18 [-16] id:0
+         1   0   1   0   2   0  -2  -2  -2
+         0   1   0   0  -1   1   1  -1   1
+         0   0   2   0   1   1  -3  -1  -4
+         0   0   0   1   1   1  -1  -1  -2";
+  Q = reflexivePolytope tope;
+  V0 = vertices Q;
+  W0 = Q.cache#"polarVertices";
+  assert(W0 === sort entries transpose matrix tope)
+  -- polarVertices is written by dump, and read back
+  str = dump Q;
+  assert match("polarVertices", str)
+  Q1 = reflexivePolytope str;
+  assert(Q1.cache#"polarVertices" === W0)
+  assert(annotatedFaces Q1 === annotatedFaces Q)
+  -- given both vertex lists, in orders chosen by the user (here: the Kreuzer-Skarke order for W)
+  V = V0_{5, 2, 7, 0, 1, 6, 3, 4};
+  W = entries transpose matrix tope;
+  Q2 = reflexivePolytope(V, W, ID => 17);
+  assert(vertices Q2 === V and Q2.cache#"polarVertices" === W and Q2#"id" === 17)
+  assert(take(latticePoints Q2, #V) === V) -- the vertices come first, in the given order
+  assert(set latticePoints Q2 === set latticePoints Q)
+  assert(Q2.cache#"polarVertices" === W) -- computeFaceData keeps the given order
+  assert(reflexivePolytope(transpose matrix V, transpose matrix W) === new ReflexivePolytope from {
+          symbol cache => new CacheTable, "vertices" => V, "id" => 0})
+  -- the polar swaps the two lists, keeping their orders
+  P = polar Q2;
+  assert(vertices P === W and P.cache#"polarVertices" === V)
+  assert(vertices polar P === V)
+  assert(vertices polar Q === W0 and (polar Q).cache#"polarVertices" === V0)
+  -- the same as polar using Polyhedra (sorted vertices); also for Q made from a Polyhedron
+  assert(vertices polar Q === vertexList polar polytope Q)
+  Q3 = reflexivePolytope polytope Q;
+  assert(vertices polar Q3 === W0)
+  -- face data of the polar: the duality of annotated faces
+  d = dim Q;
+  assert(tally apply(select(annotatedFaces Q, a -> a#0 < d), a -> {d-1-a#0, a#4, a#3})
+      === tally apply(select(annotatedFaces polar Q, a -> a#0 < d), a -> {a#0, a#3, a#4}))
+  -- bad input: the shapes are checked at once; the rest when the face data is computed
+  assert(try (reflexivePolytope(V, apply(W, w -> append(w, 0))); false) else true)
+  assert(try (reflexivePolytope(V, append(W, first W)); false) else true)
+  Q4 = reflexivePolytope(V, drop(W, 1));
+  assert(try (latticePoints Q4; false) else true)
+///
+
+TEST /// -- latticePolytopeAutomorphisms, and automorphisms of a ReflexivePolytope
+  debug StringTorics
+  -- simplices (polars of the CY hypersurfaces of degree d+1 in P^d): the group is S_(d+1)
+  for d from 2 to 9 do (
+      V := apply(d+1, i -> apply(d, j -> if i == j+1 then d else -1));
+      W := polarVerticesOfReflexive V;
+      H := latticePolytopeAutomorphisms(V, W, toList(#W : 1));
+      assert(H#"order" == (d+1)!);
+      assert(#H#"generators" <= d+1);
+      );
+  -- the whole group, from the transversals; matrices map vertices to vertices as the permutations say
+  V = apply(5, i -> apply(4, j -> if i == j+1 then 4 else -1));
+  H = latticePolytopeAutomorphisms(V, polarVerticesOfReflexive V, toList(5 : 1));
+  G = allAutomorphisms H;
+  assert(#G == 120 and #unique G == 120)
+  assert all(G, g -> (
+          (M, t) := automorphismMatrix(H, g);
+          t == 0 and all(5, i -> flatten entries(M * transpose matrix {V#i}) == V#(g#i))))
+  -- the cube [-1,1]^4 and the cross-polytope: the hyperoctahedral group, of order 2^4 * 4! = 384
+  V = apply(toList((4:0)..(4:1)), e -> apply(toList e, a -> 2*a-1));
+  W = polarVerticesOfReflexive V;
+  assert((latticePolytopeAutomorphisms(V, W, toList(#W : 1)))#"order" == 384)
+  assert((latticePolytopeAutomorphisms(W, V, toList(#V : 1)))#"order" == 384)
+  -- a polytope without the origin inside: the square [0,1]^2, facets x >= 0, y >= 0, -x >= -1, -y >= -1.
+  -- The automorphisms are affine, x |-> M x + t.
+  V = {{0,0},{1,0},{0,1},{1,1}};
+  H = latticePolytopeAutomorphisms(V, {{1,0},{0,1},{-1,0},{0,-1}}, {0,0,1,1});
+  assert(H#"order" == 8)
+  assert all(allAutomorphisms H, g -> (
+          (M, t) := automorphismMatrix(H, g);
+          abs det M == 1 and all(4, i -> flatten entries(M * transpose matrix {V#i} + t) == V#(g#i))))
+  assert(#unique apply(allAutomorphisms H, g -> last automorphismMatrix(H, g)) == 4) -- 4 translations
+  -- Kreuzer-Skarke polytopes, h11 = 2: the same groups as the older code (isomorphisms, using
+  -- Polyhedra), and the same after reordering the vertices and the polar vertices
+  for tope in kreuzerSkarke 2 do (
+      Q := reflexivePolytope tope;
+      G := automorphisms Q;
+      assert(G === sort apply(isomorphisms(Q, Q), entries));
+      assert(automorphismGroupOrder Q == #G);
+      Q2 := reflexivePolytope(reverse vertices Q, entries transpose matrix tope);
+      assert(automorphisms Q2 === G);
+      -- the generators generate G (closure under multiplication)
+      gens := apply(automorphismGroupGenerators Q, matrix);
+      E := set {entries id_(ZZ^4)};
+      new' := toList E;
+      while #new' > 0 do (
+          new' = unique flatten for m in new' list for g in gens list (
+              e := entries(g * matrix m);
+              if E#?e then continue else e);
+          E = E + set new');
+      assert(sort toList E === G);
+      -- the permutations of the rays agree with the matrices
+      R := rays Q;
+      P := automorphismsAsPermutations Q;
+      assert all(#G, j -> entries transpose(matrix G#j * transpose matrix R) === R_(P#j));
+      )
+  -- h11 = 2, #1: the vertices span a sublattice of index 3.  12 permutations of the vertices
+  -- preserve the pairing with the polar vertices, but only 6 of them come from lattice maps.
+  Q = reflexivePolytope (kreuzerSkarke 2)#1;
+  assert(automorphismGroupOrder Q == 6)
+///
