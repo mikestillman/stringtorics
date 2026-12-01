@@ -100,7 +100,7 @@ doc ///
           {-1, -1, 1}, {1, -1, 1}, {-1, 1, 1}, {1, 1, 1}}
       Q = reflexivePolytope verts
       dim Q
-      --isWellDefined Q
+      isWellDefined Q
     Text
       Given a {\tt ReflexivePolytope}, the method @TO (rays,ReflexivePolytope)@
       returns a list of the boundary lattice points
@@ -157,9 +157,9 @@ doc ///
       vertices, or a list of these vertices, or a @TO "Polyhedron"@
       object from the @TO "Polyhedra"@ package.
 
-      This function does {\it not} check that the result is a reflexive polytope.
-      You must do this yourself if you are want to check.
-      Use "TO (isWellDefined, ReflexivePolytope)" or "TO (isReflexive, ReflexivePolytope)" to check this.
+      Some of these constructors do not fully check that the result is a reflexive polytope
+      (e.g. the one taking both the vertices and the polar vertices).
+      Use @TO (isWellDefined, ReflexivePolytope)@ to check this.
       
       One direct way to construct this reflexive polytope is to give it a
       list of (integer) vertices or various points.  The function takes the
@@ -1106,4 +1106,65 @@ doc ///
   SeeAlso
     generateTriangulations
     "Topcom::allTriangulations"
+///
+
+doc ///
+  Key
+    (isWellDefined, ReflexivePolytope)
+    (isWellDefined, ReflexivePolytope, Symbol)
+    CachedData
+  Headline
+    whether a reflexive polytope is correctly defined
+  Usage
+    isWellDefined Q
+    isWellDefined(Q, CachedData)
+  Inputs
+    Q:ReflexivePolytope
+  Outputs
+    :Boolean
+      whether the data of {\tt Q} is correct
+  Description
+    Text
+      {\tt isWellDefined Q} checks the input data of {\tt Q}: that {\tt Q} has exactly the keys
+      {\tt "vertices"} and {\tt "id"} (besides its cache), that the id is an integer, and that
+      {\tt vertices Q} is the list of vertices of a full dimensional reflexive polytope.
+      If the vertices of the polar polytope are known (e.g. because {\tt Q} was made with
+      {\tt reflexivePolytope(V, W)}, or from a Kreuzer-Skarke entry by @TO (reflexivePolytope, KSEntry)@), it also checks that
+      these are exactly the vertices of the polar.  All checks are done in exact integer arithmetic.
+
+      {\tt isWellDefined(Q, CachedData)} also checks the data that has been computed and cached
+      in {\tt Q}, such as the lattice points and the face dimensions, e.g. after reading {\tt Q}
+      from a database.  For now only the face data (@TO (latticePoints, ReflexivePolytope)@,
+      @TO (faceDimensions, ReflexivePolytope)@, @TO (annotatedFaces, ReflexivePolytope)@, and the
+      polar vertices) is checked; other cached data is not.
+
+      Neither one changes the cache of {\tt Q}.  If {\tt debugLevel > 0}, the reason is printed
+      when the answer is false.
+    Example
+      verts = {{-1, -1, -1, 1}, {-1, -1, -1, 0}, {-1, -1, 0, 0}, {-1, 0, -1, 0},
+          {0, -1, -1, 0}, {0, 0, -1, 1}, {1, 1, 2, -1}}
+      Q = reflexivePolytope verts
+      isWellDefined Q
+      W = vertices polar Q
+    Text
+      Here one vertex of the polar is missing.
+    Example
+      Q1 = reflexivePolytope(verts, drop(W, 1))
+      isWellDefined Q1
+      debugLevel = 1
+      isWellDefined Q1
+      debugLevel = 0
+    Text
+      Cached data is only checked when {\tt CachedData} is given.
+    Example
+      latticePoints Q;
+      Q.cache#"faceDimensions" = reverse Q.cache#"faceDimensions";
+      isWellDefined Q
+      isWellDefined(Q, CachedData)
+  Caveat
+    The check computes the lattice points of the polytope and of its polar, which can take some
+    time when there are many of them.
+  SeeAlso
+    reflexivePolytope
+    (dump, ReflexivePolytope)
 ///

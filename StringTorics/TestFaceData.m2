@@ -310,3 +310,45 @@ TEST /// -- latticePolytopeAutomorphisms, and automorphisms of a ReflexivePolyto
   assert(try (automorphisms(Q, Limit => 5); false) else true)
   assert(#automorphisms(Q, Limit => 6) == 6)
 ///
+
+TEST /// -- isWellDefined ReflexivePolytope, and isWellDefined(Q, CachedData)
+  tope = KSEntry "4 9  M:22 9 N:14 8 H:10,18 [-16] id:0
+         1   0   1   0   2   0  -2  -2  -2
+         0   1   0   0  -1   1   1  -1   1
+         0   0   2   0   1   1  -3  -1  -4
+         0   0   0   1   1   1  -1  -1  -2";
+  Q = reflexivePolytope tope;
+  V = vertices Q;
+  W = entries transpose matrix tope; -- the polar vertices
+  assert isWellDefined Q
+  assert isWellDefined(Q, CachedData)
+  assert(keys Q.cache === {"polarVertices"}) -- the checks leave the cache alone
+  -- also without known polar vertices, and with the vertices and polar vertices in other orders
+  assert isWellDefined new ReflexivePolytope from {symbol cache => new CacheTable, "vertices" => V, "id" => 3}
+  assert isWellDefined reflexivePolytope(reverse V, W)
+  assert isWellDefined polar Q
+  assert isWellDefined reflexivePolytope polytope Q
+  -- bad input data
+  assert not isWellDefined reflexivePolytope(V, drop(W, 1)) -- a polar vertex is missing
+  assert not isWellDefined reflexivePolytope(V, append(drop(W, 1), 2 * W#0)) -- a wrong polar vertex
+  assert not isWellDefined reflexivePolytope(append(drop(V, 1), 2 * V#0), W) -- a wrong vertex
+  assert not isWellDefined reflexivePolytope(V, ID => "a")
+  assert not isWellDefined new ReflexivePolytope from {symbol cache => new CacheTable, "vertices" => V, "id" => 0, "h11" => 2}
+  -- a non-vertex point among the vertices: the polygon with vertices (1,0), (0,1), (-1,-1)
+  assert isWellDefined reflexivePolytope({{1,0},{0,1},{-1,-1}}, {{-1,-1},{2,-1},{-1,2}})
+  assert not isWellDefined reflexivePolytope({{1,0},{0,1},{-1,-1},{0,0}}, {{-1,-1},{2,-1},{-1,2}})
+  assert not isWellDefined reflexivePolytope({{2,0},{0,2},{-2,-2}}, {{-1,-1},{2,-1},{-1,2}}) -- not reflexive
+  -- cached data: checked only with CachedData
+  Q1 = reflexivePolytope dump Q;
+  annotatedFaces Q1;
+  assert isWellDefined(Q1, CachedData)
+  Q1.cache#"faceDimensions" = reverse Q1.cache#"faceDimensions";
+  assert isWellDefined Q1
+  assert not isWellDefined(Q1, CachedData)
+  Q2 = reflexivePolytope(V, W);
+  latticePoints Q2;
+  Q2.cache#"minimalFaces" = reverse Q2.cache#"minimalFaces";
+  assert not isWellDefined(Q2, CachedData)
+  -- only CachedData is accepted as the second argument
+  assert try (isWellDefined(Q, Limit); false) else true
+///

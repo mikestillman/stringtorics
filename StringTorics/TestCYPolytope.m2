@@ -543,9 +543,9 @@ TEST ///
   V = palpNVertices ws
   Q = reflexivePolytope(V, ID => 0)
   assert(dim Q === 6)
-  isWellDefined Q -- make sure it checks the polar vertices too!, this includes N polytope...
+  assert isWellDefined Q -- this computes the polar vertices, but does not cache them
   Q' = polar Q -- TODO: ability to name it?
-  isWellDefined Q'
+  assert isWellDefined Q' -- this checks the polar vertices too
   assert(Q'.cache#"polarVertices" === vertices Q)
   assert(Q.cache#"polarVertices" === vertices Q')
   assert(faceDimensions Q === splice{10:0, 3:1, 6})
@@ -558,7 +558,8 @@ TEST ///
   faceDimension(Q, 10) -- TODO: do we really need this?
   Q1 = reflexivePolytope dump Q;
   assert(Q1 === Q)
-  -- keys Q1.cache === keys Q.cache -- Q.cache has N polytope, Q1.cache doesn't.  Why? (isReflexive test?)
+  assert(sort keys Q1.cache === sort keys Q.cache)
+  assert isWellDefined(Q1, CachedData)
   
   -- check some of this using Polyhedra
   -- P = polytope Q'

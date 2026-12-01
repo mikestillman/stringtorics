@@ -56,6 +56,7 @@ export {
     "reflexivePolytope",
     "reflexive" => "reflexivePolytope", -- TODO: a synonym, or just the same behavior?
     "computeBasics",
+    "CachedData",
     
     -- CYPolytope, CalabiYauInToric
     "InteriorFacets",
