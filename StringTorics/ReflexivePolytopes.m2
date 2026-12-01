@@ -9,22 +9,23 @@ describe ReflexivePolytope := X -> Describe (expression ReflexivePolytope) (
     expression X#"vertices")
 net ReflexivePolytope := X -> net expression X
 
--- basic data:
---   list of all of the lattice points.
---   generally these should be sorted in increasing face dimension
---   i.e., vertices come first, the origin comes last.
---   we could relax this, but I think not for the moment...
+-- A ReflexivePolytope Q has the keys "vertices" (the vertices of Q, in the order used for
+-- vertex indices) and "id"; everything else is computed on demand and stored in Q.cache.
+-- latticePoints Q: first the vertices, then the other lattice points, sorted by the dimension
+-- of their minimal face, then lexicographically (so the origin comes last); see computeFaceData.
 
+-- The fields written by dump and read by reflexivePolytope String (all are required)
 ReflexivePolytopeFields = {
     "vertices" => {value, toString, List},
     "id" => {value, toString, ZZ}
     }
 
--- These are the cache fields that we write to a string via 'dump'
+-- The cache fields written by dump (those that are present in Q.cache), and read back by
+-- reflexivePolytope String
 ReflexivePolytopeCache = {
-    -- these fields may or may not exist in a specific CYPolytope object.
     "latticePoints" => {value, toString, List},
     "faceDimensions" => {value, toString, List},
+    "minimalFaces" => {value, toString, List},
     "polarVertices" => {value, toString, List},
     "favorable" => {value, toString, Boolean},
     "h11" => {value, toString, ZZ},
@@ -70,7 +71,7 @@ dump ReflexivePolytope := String => {} >> opts -> (Q) -> (
     strs := for field in ReflexivePolytopeFields list (
         k := field#0;
         writerFunction := field#1#1;
-        if not Q#?k then error("expected key: "|k#0);
+        if not Q#?k then error("expected key: "|k);
         "  " | k | ":" | writerFunction(Q#k) | "\n"
         );
     strs2 := for field in ReflexivePolytopeCache list (
@@ -102,14 +103,12 @@ reflexivePolytope String := ReflexivePolytope => opts -> str -> (
         if fields#?k then k => readFcn fields#k else error("expected key "|k)
         );
     Q1 := new ReflexivePolytope from prepend(symbol cache => new CacheTable, required);
-    -- now read in the cache values (including "id" value, if any)
+    -- now read in the cache values
     for field in ReflexivePolytopeCache do (
         k := field#0;
         readFcn := field#1#0;
         if fields#?k then Q1.cache#k = readFcn fields#k;
         );
-    --TODO: allow ID as optional argument here?  If so, add it to required...
-    --if opts.ID =!= null then Q1.cache#"id" = opts.ID; -- just for compatibility with other constructors...
     Q1
     )
 
@@ -159,19 +158,10 @@ reflexivePolytope(Matrix, Matrix) := ReflexivePolytope => opts -> (V, W) -> (
 
 -- cyPolytope: Deprecated
 cyPolytope = method(Options => options reflexivePolytope)
-cyPolytope List := ReflexivePolytope => opts -> vertices -> (
-    return reflexivePolytope(vertices, opts);
-    -- error "calling cyPolytope List";
-    -- cyPolytope(transpose matrix vertices, opts)
-    )
-cyPolytope Matrix := ReflexivePolytope => opts -> vertices -> (
-    return reflexivePolytope(vertices, opts);
-    -- error "calling cyPolytope Matrix";
-    -- P2 := convexHull vertices;
-    -- cyPolytope(P2, opts)
-    )
-cyPolytope KSEntry := opts -> tope -> reflexivePolytope(tope, opts)
-cyPolytope String := opts -> str -> reflexivePolytope(str, opts)
+cyPolytope List := ReflexivePolytope => opts -> vertices -> reflexivePolytope(vertices, opts)
+cyPolytope Matrix := ReflexivePolytope => opts -> vertices -> reflexivePolytope(vertices, opts)
+cyPolytope KSEntry := ReflexivePolytope => opts -> tope -> reflexivePolytope(tope, opts)
+cyPolytope String := ReflexivePolytope => opts -> str -> reflexivePolytope(str, opts)
 
 reflexivePolytope KSEntry := ReflexivePolytope => opts -> tope -> (
     -- KSEntry is a Kreuzer-Skarke polytope entry, returned from
@@ -296,7 +286,8 @@ findTwoFaceInteriorDivisors ReflexivePolytope := List => Q -> (
 --   so the answer is reproducible and M2's random state is not touched): at h11 = 491
 --   about 1 in 150 of them works, while lex order needs ~500000 tries.  Then, if there
 --   are not too many d-subsets, an exhaustive search, which also shows that none exists.
-findUnimodularComplement = (A, allowed) -> (
+findUnimodularComplement = method()
+findUnimodularComplement(Matrix, List) := (A, allowed) -> (
     d := numrows A;
     m := #allowed;
     if m < d then return null;
@@ -328,14 +319,12 @@ findUnimodularComplement = (A, allowed) -> (
 --       Basis => B, a user-supplied basis (checked).
 --   (b) optionally LLL-reduce the degrees: G' = U*G has no identity block on B, so store U and
 --       convert wherever degree coordinates meet basis coordinates (gvInvariants, ...).
-computeGLSM = Q -> (
-    -- input: Q:ReflexivePolytope
-    -- consequences: fields "glsm", "basisIndices", "toricBasisIndices" are set, if they have not been set yet.
+-- computeGLSM Q: sets "glsm", "basisIndices", "toricBasisIndices" in Q.cache, if "glsm" is not set yet.
+computeGLSM = method()
+computeGLSM ReflexivePolytope := Q -> (
     if Q.cache#?"glsm" then return;
     dimQ := dim Q;
-    rayIndices := for i from 0 to #rays Q - 1 list if (faceDimensions Q)#i <= dimQ-2 then i else continue;
-    raysToKeep := for i in rayIndices list (rays Q)#i;
-    mLP := transpose matrix raysToKeep;
+    mLP := transpose matrix rays Q; -- the rays: lattice points not interior to facets (or Q)
     n := numcols mLP;
     nonfavsList := findTwoFaceInteriorDivisors Q;
     -- TODO: should nonfavsList be stashed into Q?
@@ -385,12 +374,12 @@ isFavorable ReflexivePolytope := Boolean => Q -> (
     Q.cache#"favorable"
     )
 
-computeH11H21 = Q -> (
-    if Q#?"h11" then return;
+-- computeH11H21 Q: Q of dimension 4.  Sets "h11", "h21", "favorable" in Q.cache, if not set yet.
+computeH11H21 = method()
+computeH11H21 ReflexivePolytope := Q -> (
+    if Q.cache#?"h11" then return;
     if dim Q =!= 4 then
         error "Hodge numbers for a ReflexivePolytope are only implemented currently for dim=4";
-    -- input: a 4D reflexive polytope
-    -- consequences: h11, h21, favorable are all set in Q.cache
     A := annotatedFaces Q; -- polytope on N side.
     A0 := for x in A list if x#0 == 0 then drop(x,1) else continue; -- annotatedFaces(0, P);
     A1 := for x in A list if x#0 == 1 then drop(x,1) else continue; -- annotatedFaces(1, P);
@@ -537,8 +526,8 @@ isTriangulationOfPolytope(ReflexivePolytope, List) := Boolean => (Q, T) -> (
     )
 isTriangulationOfPolytope(ReflexivePolytope, Triangulation) := (Q, T) -> isTriangulationOfPolytope(Q, max T)
 
--- local function
-computeFRVTs = Q -> (
+computeFRVTs = method()
+computeFRVTs ReflexivePolytope := Q -> (
     -- sets "ptriangulations", "vtriangulations" (these are the ones that are *not* in ptriangulations.
     -- also sets "allPtriangulations", "allVtriangulations"
     -- maybe: FRSTs, FRVTs
@@ -562,7 +551,8 @@ computeFRVTs = Q -> (
     Q.cache#"allFRVTs" = true; -- currently, we have not coded the partial computation of these fans..
     )
 
-computeFRSTs = Q -> (
+computeFRSTs = method()
+computeFRSTs ReflexivePolytope := Q -> (
     if Q.cache#?"allFRSTs" and Q.cache#"allFRSTs" then return;
     Ts := findAllFRSTs transpose matrix rays Q;
     Q.cache#"ptriangulations" = Ts;
@@ -605,15 +595,6 @@ restrictTriangulation(ZZ, ReflexivePolytope, List) := List => (d, Q, tri) -> (
         atri
         )
     )
-
--- This one is messed up:
--- findOneFRVT = method() -- this might return a FRST?
--- findOneFRVT ReflexivePolytope := List => Q -> (
---     -- returns one FRVT (or maybe FRST).
---     A := transpose matrix rays Q;
---     topcomRegularFineTriangulation(A, Homogenize => false)
---     )
-
 
 normalizeByAutomorphisms = method()
 normalizeByAutomorphisms(List, List) := (gPerms, T) -> (
@@ -675,25 +656,6 @@ findAllCYs ReflexivePolytope := List => opts -> Q -> (
         X);
     Xs
     )
-
--- REMOVE
--- findAllFRVTs ReflexivePolytope := List => Q -> (
---   cQ := chirotope(transpose matrix rays Q, Homogenize => false);
---   "foo-topcomfoo.in" << toString cQ << endl << close;
---   ctris := for L in lines get ("!chiro2finetriangs <foo-topcomfoo.in") list (
---       matches := regex("\\{\\{[0-9,\\{\\}]*", L);
---       if matches === null or #matches != 1 then error "my logic is wrong";
---       value substring(matches_0, L)
---       );
---   ctris)
-
--- REMOVE
--- findAllFRVTs CYPolytope := List => Q -> (
---     alltris := topcomAllTriangulations(transpose matrix rays Q, ConnectedToRegular => false, Fine => true, Homogenize => false, RegularOnly => false);
---     -- now we need to choose the ones that are regular...
---     -- this seems to be a good way to do it.
---     select(alltris, t -> isProjective normalToricVariety(rays Q, t))
---     )
 
 -- Old generateTriangulations via bistellar flips moved to ScratchReflexivePolytopes.m2
 

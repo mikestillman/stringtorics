@@ -396,7 +396,6 @@ findEquivalence(CalabiYauInToric, CalabiYauInToric) := (X1, X2) -> (
 
 load (currentFileDirectory | "StringTorics/MyPolyhedra.m2")
 load (currentFileDirectory | "StringTorics/FaceData.m2") -- face data of reflexive polytopes, used by ReflexivePolytopes.m2
-cyPolytope = reflexivePolytope
 load (currentFileDirectory | "StringTorics/ReflexivePolytopes.m2")
 load (currentFileDirectory | "StringTorics/CYPolytopeNew.m2")
 load (currentFileDirectory | "StringTorics/CalabiYauInToric.m2")
