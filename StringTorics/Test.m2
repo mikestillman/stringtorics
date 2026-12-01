@@ -1764,7 +1764,9 @@ TEST ///
 
   -- Put more asserts into here.
   H2 = gvInvariants(X, DegreeLimit => 10)
-  assert(H === H2)
+  -- computeGV is multithreaded: curves of equal degree come back in varying order, so compare sorted
+  assert(sort H.GVs === sort H2.GVs)
+  assert(heft H === heft H2 and degreeLimit H === degreeLimit H2 and H.MoriConeCap === H2.MoriConeCap)
   degreeLimit H2
   heft H2
   keys H2

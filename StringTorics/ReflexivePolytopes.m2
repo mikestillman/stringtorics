@@ -261,8 +261,7 @@ polytope ReflexivePolytope := Polyhedron => cyData -> polytope(cyData, "N")
 -- (If Q was made from a Polyhedron, its polar vertices are computed here, and sorted.)
 -- The id of polar Q is 0.
 polar ReflexivePolytope := ReflexivePolytope => Q -> (
-    if not Q.cache#?"polarVertices" then Q.cache#"polarVertices" = polarVerticesOfReflexive vertices Q;
-    newReflexivePolytope(Q.cache#"polarVertices", vertices Q, null)
+    newReflexivePolytope(Q.cache#"polarVertices" ??= polarVerticesOfReflexive vertices Q, vertices Q, null)
     )
 
 annotatedFaces ReflexivePolytope := Q -> (
@@ -483,8 +482,7 @@ isomorphisms(ReflexivePolytope, ReflexivePolytope) := (P, Q) -> (
 -- "automorphismGenerators" (matrices, as lists of rows) and "automorphismGroupOrder" in Q.cache.
 automorphismData = method()
 automorphismData ReflexivePolytope := HashTable => Q -> (
-    if not Q.cache#?"polarVertices" then Q.cache#"polarVertices" = polarVerticesOfReflexive vertices Q;
-    W := Q.cache#"polarVertices";
+    W := Q.cache#"polarVertices" ??= polarVerticesOfReflexive vertices Q;
     H := latticePolytopeAutomorphisms(vertices Q, W, toList(#W : 1));
     -- Q is reflexive, so each automorphism fixes the origin: x |-> M x
     Q.cache#"automorphismGenerators" = apply(H#"generators", g -> entries first automorphismMatrix(H, g));
