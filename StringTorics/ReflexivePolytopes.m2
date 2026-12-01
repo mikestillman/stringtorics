@@ -285,11 +285,6 @@ findTwoFaceInteriorDivisors ReflexivePolytope := List => Q -> (
         )
     )
 
-findSuitableSet = (setstotry, Z) -> (
-    for g in setstotry do if abs det(Z_g) == 1 then return g;
-    null
-    )
-
 -- findUnimodularComplement(A, allowed)
 --   A: d x n matrix over ZZ of rank d (columns: the rays); allowed: a list of column indices.
 --   Returns a sorted list c of d indices in allowed with |det A_c| = index, where
@@ -373,35 +368,6 @@ computeGLSM = Q -> (
         else Y#(posComp#j)
         );
     )
-
--- Maybe the new version?
--- computeGLSM = Q -> (
---     -- input: Q:ReflexivePolytope
---     -- consequences: fields "glsm", "basisIndices", "toricBasisIndices" are set, if they have not been set yet.
---     if Q.cache#?"glsm" then return;
---     dimQ := dim Q;
---     rayIndices := for i from 0 to #rays Q - 1 list if (faceDimensions Q)#i <= dimQ-2 then i else continue;
---     raysToKeep := for i in rayIndices list (rays Q)#i;
---     mLP := transpose matrix raysToKeep;
---     -- D := transpose syz mLP; -- use LLL?
---     D := transpose LLL syz mLP; -- which line should we use?
---     nonfavsList := findTwoFaceInteriorDivisors Q;
---     -- TODO: should nonfavsList be stashed into Q?
---     nonfavs := for f in nonfavsList list f#0; -- list of indices of non-favorable divisors.
---     rest := sort toList(set(0..numcols D-1) - set nonfavs);
---     -- setstotry := for f in subsets(rest, numrows D - #nonfavs) list (f | nonfavs); -- really want to do these 1 by 1...?
---     -- good := findSuitableSet(setstotry, D);
---     -- if good === null then error "rats: cannot find basis set including all the non-favorables";
---     H := hashTable nonfavsList;
---     basind := flatten for i in good list if not H#?i then i else (
---         g := H#i#0; -- genus of the 2-face
---         for j from 0 to g list (i,j)
---         );
---     GLSM := (D_good)^-1 * D;
---     Q.cache#"basisIndices" = basind;
---     Q.cache#"toricBasisIndices" = good;
---     Q.cache#"glsm" = entries transpose GLSM;
---     )
 
 degrees ReflexivePolytope := List => Q -> (
     if not Q.cache#?"glsm" then computeGLSM Q;

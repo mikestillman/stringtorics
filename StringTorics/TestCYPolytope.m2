@@ -536,6 +536,36 @@ TEST /// -- computeGLSM (degrees Q).  See also the benchmarks after end, below.
   assert not Q.cache#?"glsm"
 ///
 
+TEST ///
+  ws = weightSystem{{40, 1, 1, 2, 3, 9, 12, 12}} -- is reflexive
+  assert isWellDefined ws
+  assert palpIsReflexive ws
+  V = palpNVertices ws
+  Q = reflexivePolytope(V, ID => 0)
+  assert(dim Q === 6)
+  isWellDefined Q -- make sure it checks the polar vertices too!, this includes N polytope...
+  Q' = polar Q -- TODO: ability to name it?
+  isWellDefined Q'
+  assert(Q'.cache#"polarVertices" === vertices Q)
+  assert(Q.cache#"polarVertices" === vertices Q')
+  assert(faceDimensions Q === splice{10:0, 3:1, 6})
+  assert(#vertices Q === 10)
+  assert(# latticePoints Q == 14)
+  elapsedTime computeFaceData Q'; -- not cheap!  Almost all of it goes to latticepoints:
+  assert(# latticePoints Q' === 7256)
+  assert(# vertices Q' === 25)
+
+  faceDimension(Q, 10) -- TODO: do we really need this?
+  Q1 = reflexivePolytope dump Q;
+  assert(Q1 === Q)
+  -- keys Q1.cache === keys Q.cache -- Q.cache has N polytope, Q1.cache doesn't.  Why? (isReflexive test?)
+  
+  -- check some of this using Polyhedra
+  -- P = polytope Q'
+  -- numColumns vertices P == 25
+  -- # vertices Q' === numColumns vertices P
+  -- elapsedTime latticePoints P; -- 18 times slower than with Q', has same number 7256
+///
 end--
 
 ---------------------------------------------------------------------------
