@@ -551,7 +551,7 @@ TEST ///
   assert(faceDimensions Q === splice{10:0, 3:1, 6})
   assert(#vertices Q === 10)
   assert(# latticePoints Q == 14)
-  elapsedTime computeFaceData Q'; -- not cheap!  Almost all of it goes to latticepoints:
+  elapsedTime latticePoints Q'; -- not cheap!  Almost all of it goes to latticepoints:
   assert(# latticePoints Q' === 7256)
   assert(# vertices Q' === 25)
 
