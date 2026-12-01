@@ -197,22 +197,25 @@ computeFaceData ReflexivePolytope := Q -> (
 -- reflexivePolytopeProblem(Q, checkCache): null if Q is well defined, otherwise a String
 -- saying what is wrong.  Checks the input data of Q: Q has exactly the keys "vertices", "id"
 -- (and cache), the id is an integer, and the vertices (and the polar vertices, if they are in
--- Q.cache) are those of a reflexive polytope and its polar: reflexiveFaceData(V, W) checks this
--- exactly (see "Checks" in FaceData.m2).  If checkCache is true, also compares the face data
--- in Q.cache with the newly computed face data.  Q.cache is not changed.
+-- Q.cache) are those of a reflexive polytope and its polar: reflexiveFaceLattice(V, W) checks
+-- this exactly, without computing lattice points (see "Checks" in FaceData.m2).  If checkCache
+-- is true, also computes the face data, and compares it with the face data in Q.cache.
+-- Q.cache is not changed.
 reflexivePolytopeProblem = method()
-reflexivePolytopeProblem(ReflexivePolytope, Boolean) := (Q, checkCache) -> catch (
-    fail := msg -> throw msg;
+reflexivePolytopeProblem(ReflexivePolytope, Boolean) := (Q, checkCache) -> (
     if set keys Q =!= set {symbol cache, "vertices", "id"} then
-        fail "expected exactly the keys cache, \"vertices\", \"id\"";
-    if not instance(Q.cache, CacheTable) then fail "expected Q.cache to be a CacheTable";
-    if not instance(Q#"id", ZZ) then fail "expected the id to be an integer";
+        return "expected exactly the keys cache, \"vertices\", \"id\"";
+    if not instance(Q.cache, CacheTable) then return "expected Q.cache to be a CacheTable";
+    if not instance(Q#"id", ZZ) then return "expected the id to be an integer";
     V := Q#"vertices";
-    W := if Q.cache#?"polarVertices" then Q.cache#"polarVertices" else polarVerticesOfReflexive(V, fail);
-    H := reflexiveFaceData(V, W, fail);
+    W := if Q.cache#?"polarVertices" then Q.cache#"polarVertices" else polarVerticesOrProblem V;
+    if instance(W, String) then return W;
+    L := reflexiveFaceLattice(V, W);
+    if instance(L, String) then return L;
     if checkCache then (
+        H := reflexiveFaceData L;
         for k in faceDataKeys do
-            if Q.cache#?k and Q.cache#k =!= H#k then fail("the cached value of \"" | k | "\" is wrong");
+            if Q.cache#?k and Q.cache#k =!= H#k then return "the cached value of \"" | k | "\" is wrong";
         unchecked := select(keys Q.cache, k -> not member(k, faceDataKeys));
         if debugLevel > 0 and #unchecked > 0 then
             printerr("isWellDefined: cached data not checked (not implemented yet): ", toString unchecked);

@@ -97,31 +97,34 @@ faceDataSort List := List => L -> (
     sort L_(toList perm)
     )
 
--- Reporting failed checks.  The checking functions below (faceDataCheckPoints,
--- polarVerticesOfReflexive, reflexiveFaceData) have a form with a last argument fail, a
--- function that is called with a message (a String) when a check fails, and must not return:
--- e.g. msg -> error(...), or msg -> throw msg (as in isWellDefined ReflexivePolytope, which
--- uses catch to get the message).  The other forms give an error, prefixed by the function name.
-faceDataError = method()
-faceDataError String := Function => fcn -> msg -> error(fcn, ": ", msg)
+-- Checks.  The functions faceDataPointsProblem, polarVerticesOrProblem and reflexiveFaceLattice
+-- return a String (saying what is wrong) when a check fails, so that isWellDefined
+-- ReflexivePolytope can report it.  The other functions here give an error instead.
 
--- faceDataCheckPoints(L, fcn, what): L should be a nonempty list of distinct lists of integers,
--- all of the same length d >= 1, spanning QQ^d.  Returns d, or gives an error, naming the
--- function fcn and describing L as what.  faceDataCheckPoints(L, what, fail): the same, but
--- calls fail(message) instead.
-faceDataCheckPoints = method()
-faceDataCheckPoints(Thing, String, String) := ZZ => (L, fcn, what) -> faceDataCheckPoints(L, what, faceDataError fcn)
-faceDataCheckPoints(Thing, String, Function) := ZZ => (L, what, fail) -> (
+-- faceDataPointsProblem(L, what): null if L is a nonempty list of distinct lists of integers,
+-- all of the same length d >= 1, spanning QQ^d; otherwise a String saying what is wrong,
+-- describing L as what.
+faceDataPointsProblem = method()
+faceDataPointsProblem(Thing, String) := (L, what) -> (
     if not instance(L, List) or #L == 0
        or not all(L, v -> instance(v, List) and all(v, a -> instance(a, ZZ)))
-    then fail("expected " | what | " to be a nonempty list of lists of integers");
+    then return "expected " | what | " to be a nonempty list of lists of integers";
     d := #L#0;
     if d == 0 or any(L, v -> #v != d) then
-        fail("expected " | what | " to be lists of the same length, at least 1");
-    if #unique L != #L then fail(what | " contain repetitions");
+        return "expected " | what | " to be lists of the same length, at least 1";
+    if #unique L != #L then return what | " contain repetitions";
     if rank matrix L != d then
-        fail("expected " | what | " to span QQ^" | d | " (a full dimensional polytope)");
-    d
+        return "expected " | what | " to span QQ^" | d | " (a full dimensional polytope)";
+    null
+    )
+
+-- faceDataCheckPoints(L, fcn, what): returns d (the length of the lists in L) if
+-- faceDataPointsProblem(L, what) is null, otherwise gives an error naming the function fcn.
+faceDataCheckPoints = method()
+faceDataCheckPoints(Thing, String, String) := ZZ => (L, fcn, what) -> (
+    msg := faceDataPointsProblem(L, what);
+    if msg =!= null then error(fcn, ": ", msg);
+    #L#0
     )
 
 -- latticePointsOfReflexive(W): the lattice points of {x | <w, x> >= -1 for the rows w of W},
@@ -136,32 +139,35 @@ latticePointsOfReflexive Matrix := List => W -> (
 -- hull P is reflexive (V may contain points other than the vertices).  Returns the vertices of
 -- the polar P*, as a sorted list of lists.  Gives an error if P is not full dimensional, if the
 -- origin is not in its interior, or if P is not reflexive.  The result is not checked here
--- (reflexiveFaceData(V, W) checks it).  polarVerticesOfReflexive(V, fail): calls fail(message)
--- instead of giving an error.
-polarVerticesOfReflexive = method()
-polarVerticesOfReflexive List := List => V -> polarVerticesOfReflexive(V, faceDataError "polarVerticesOfReflexive")
-polarVerticesOfReflexive(List, Function) := List => (V, fail) -> (
-    faceDataCheckPoints(V, "the points", fail);
+-- (reflexiveFaceData(V, W) checks it).  polarVerticesOrProblem(V): the same, but returns a
+-- String saying what is wrong instead of giving an error.
+polarVerticesOrProblem = method()
+polarVerticesOrProblem List := V -> (
+    msg := faceDataPointsProblem(V, "the points");
+    if msg =!= null then return msg;
     -- the extreme rays y = (w, c) of {y | <y, (v_i, 1)> >= 0 for all i}, as rows
     A := matrix apply(V, v -> append(v, 1));
     R := entries map(ZZ, rawFourierMotzkin raw(- A));
-    faceDataSort apply(R, y -> (
-            c := last y;
-            w := drop(y, -1);
-            if c <= 0 then fail "the origin is not in the interior of the convex hull";
-            if any(w, a -> a % c != 0) then fail "the convex hull is not reflexive";
-            apply(w, a -> a // c)))
+    if any(R, y -> last y <= 0) then return "the origin is not in the interior of the convex hull";
+    if any(R, y -> any(drop(y, -1), a -> a % last y != 0)) then return "the convex hull is not reflexive";
+    faceDataSort apply(R, y -> apply(drop(y, -1), a -> a // last y))
+    )
+polarVerticesOfReflexive = method()
+polarVerticesOfReflexive List := List => V -> (
+    W := polarVerticesOrProblem V;
+    if instance(W, String) then error("polarVerticesOfReflexive: ", W);
+    W
     )
 
--- faceDataLattice(F, n, dimOf, latticeError): the face lattice of a polytope, from its facets.
+-- faceDataLattice(F, n, dimOfFace): the face lattice of a polytope, from its facets.
 -- F is the list of the facets, each a sorted list of vertex indices in 0..n-1, and dimOfFace(f)
 -- is the dimension of the face with (sorted) vertex indices f (n for f = 0..n-1).  Returns the list of the
 -- nonempty proper faces, i.e. of the nonempty intersections of facets.  Each face a is
 -- intersected with each facet once; the intersections of dimension dimOf a - 1 are the
--- facets of a, which are used for the check (d), calling latticeError() if it fails.
+-- facets of a, which are used for the check (d); returns null if it fails.
 -- The cost is about (number of faces) * #F set intersections.
 faceDataLattice = method()
-faceDataLattice(List, ZZ, Function, Function) := List => (F, n, dimOfFace, latticeError) -> (
+faceDataLattice(List, ZZ, Function) := (F, n, dimOfFace) -> (
     dimCache := new MutableHashTable;
     dimOf := f -> (
         if not dimCache#?f then dimCache#f = dimOfFace f;
@@ -189,12 +195,12 @@ faceDataLattice(List, ZZ, Function, Function) := List => (F, n, dimOfFace, latti
     -- check (d)
     for f in append(allFaces, top) do (
         j := dimOf f;
-        if j == 0 then (if #f != 1 then latticeError())
-        else if j == 1 then (if #down#f != 2 or any(down#f, e -> #e != 1) then latticeError())
+        if j == 0 then (if #f != 1 then return null)
+        else if j == 1 then (if #down#f != 2 or any(down#f, e -> #e != 1) then return null)
         else (
-            if #down#f < j + 1 then latticeError();
+            if #down#f < j + 1 then return null;
             T := tally flatten apply(down#f, e -> down#e);
-            if any(values T, m -> m != 2) then latticeError();
+            if any(values T, m -> m != 2) then return null;
             )
         );
     allFaces
@@ -214,15 +220,28 @@ faceDataLattice(List, ZZ, Function, Function) := List => (F, n, dimOfFace, latti
 --   "annotatedFaces": the sorted list of {dim f, f, lattice points on f (indices),
 --      #lattice points in the relative interior of f, #lattice points in the relative
 --      interior of the dual face of f}, over all faces f of P, as in annotatedFaces.
--- Gives an error if one of the checks (a)-(e) above fails.  reflexiveFaceData(V, W, fail): calls
--- fail(message) instead of giving an error.
+-- Gives an error if one of the checks (a)-(e) above fails: (a)-(d) are done first, by
+-- reflexiveFaceLattice, and (e) right after each call to normaliz.
 reflexiveFaceData = method()
 reflexiveFaceData List := HashTable => V -> reflexiveFaceData(V, polarVerticesOfReflexive V)
-reflexiveFaceData(List, List) := HashTable => (V, Wlist) -> reflexiveFaceData(V, Wlist, faceDataError "reflexiveFaceData")
-reflexiveFaceData(List, List, Function) := HashTable => (V, Wlist, fail) -> (
-    d := faceDataCheckPoints(V, "the vertices", fail);
-    if faceDataCheckPoints(Wlist, "the polar vertices", fail) != d then
-        fail "the vertices and the polar vertices have different lengths";
+reflexiveFaceData(List, List) := HashTable => (V, Wlist) -> (
+    L := reflexiveFaceLattice(V, Wlist);
+    if instance(L, String) then error("reflexiveFaceData: ", L);
+    reflexiveFaceData L
+    )
+
+-- reflexiveFaceLattice(V, W): V, W as in reflexiveFaceData.  Does the checks (a)-(d) on V and W,
+-- and returns a String saying what is wrong if one fails.  Otherwise returns a HashTable with
+-- the vertex/facet incidences and the faces of P, from which reflexiveFaceData(HashTable)
+-- computes the rest of the face data (the lattice points of P and P*).  Computes no lattice points.
+reflexiveFaceLattice = method()
+reflexiveFaceLattice(List, List) := (V, Wlist) -> (
+    msg := faceDataPointsProblem(V, "the vertices");
+    if msg =!= null then return msg;
+    msg = faceDataPointsProblem(Wlist, "the polar vertices");
+    if msg =!= null then return msg;
+    d := #V#0;
+    if #Wlist#0 != d then return "the vertices and the polar vertices have different lengths";
     r := #V;
     s := #Wlist;
     W := matrix Wlist; -- s x d, the facet normals of P
@@ -230,16 +249,16 @@ reflexiveFaceData(List, List, Function) := HashTable => (V, Wlist, fail) -> (
     WV := entries transpose(W * VM); -- r x s: WV#i#k = <w_k, v_i>
     -- check (a)
     if any(WV, row -> any(row, a -> a < -1)) then
-        fail "some <w_k, v_i> < -1: the polar vertices do not lie in the polar";
+        return "some <w_k, v_i> < -1: the polar vertices do not lie in the polar";
     -- vertex/facet incidence: facetsOfVertex#i = {k : <w_k, v_i> = -1}
     facetsOfVertex := apply(WV, row -> positions(row, a -> a == -1));
     -- facetFaces#k = {i : <w_k, v_i> = -1}, the vertices on the k-th facet
     facetFaces := apply(s, k -> select(r, i -> WV#i#k == -1));
     -- checks (b) and (c)
     if any(facetsOfVertex, S -> rank W^S != d) then
-        fail "some v_i is not a vertex of the polytope with facet normals W";
+        return "some v_i is not a vertex of the polytope with facet normals W";
     if any(facetFaces, f -> #f == 0 or rank matrix apply(V_f, v -> append(v, 1)) != d) then
-        fail "some w_k is not a vertex of the polar";
+        return "some w_k is not a vertex of the polar";
     rankCache := new MutableHashTable;
     dimOfFacetSet := S -> ( -- the dimension of the face of P with facet set S
         if not rankCache#?S then rankCache#S = d - (if #S == 0 then 0 else rank W^S);
@@ -260,13 +279,29 @@ reflexiveFaceData(List, List, Function) := HashTable => (V, Wlist, fail) -> (
     -- Computed by faceDataLattice either on P (the intersections of the facets of P), or on P*
     -- (the intersections of the facets of P*, which are the facet sets S), whichever has
     -- fewer facets.  This also does the check (d).
-    latticeError := () -> fail "the face lattice is inconsistent (the polar vertices are wrong or incomplete)";
-    faces := if s <= r then (
-        apply(faceDataLattice(facetFaces, r, f -> dimOfFacetSet facetsOf f, latticeError), f -> (f, facetsOf f))
-        ) else (
-        apply(faceDataLattice(facetsOfVertex, s, S -> if #S == s then d else d - 1 - dimOfFacetSet S, latticeError), S -> (faceOfFacetSet S, S))
-        );
+    faces := if s <= r
+        then faceDataLattice(facetFaces, r, f -> dimOfFacetSet facetsOf f)
+        else faceDataLattice(facetsOfVertex, s, S -> if #S == s then d else d - 1 - dimOfFacetSet S);
+    if faces === null then return "the face lattice is inconsistent (the polar vertices are wrong or incomplete)";
+    faces = if s <= r then apply(faces, f -> (f, facetsOf f)) else apply(faces, S -> (faceOfFacetSet S, S));
     faces = append(faces, (allVertices, {}));
+    hashTable {
+        "vertices" => V, "polarVertices" => Wlist, "W" => W, "VM" => VM,
+        "faces" => faces, "dimOfFacetSet" => dimOfFacetSet, "faceOfFacetSet" => faceOfFacetSet
+        }
+    )
+
+-- reflexiveFaceData(L): L = reflexiveFaceLattice(V, W), a HashTable.  Returns reflexiveFaceData(V, W).
+reflexiveFaceData HashTable := HashTable => L -> (
+    V := L#"vertices";
+    Wlist := L#"polarVertices";
+    W := L#"W";
+    VM := L#"VM";
+    faces := L#"faces";
+    dimOfFacetSet := L#"dimOfFacetSet";
+    faceOfFacetSet := L#"faceOfFacetSet";
+    r := #V;
+    s := #Wlist;
     -- lattice points of P, with their facet sets and minimal faces
     LP := latticePointsOfReflexive W;
     WL := entries transpose(W * transpose matrix LP); -- one row per lattice point
@@ -276,7 +311,7 @@ reflexiveFaceData(List, List, Function) := HashTable => (V, Wlist, fail) -> (
     vertexPos := hashTable apply(r, i -> V#i => i);
     -- check (e), for P
     if any(WL, row -> any(row, a -> a < -1)) or #select(LP, p -> vertexPos#?p) != r then
-        fail "the lattice points found are not consistent with the vertices";
+        error "reflexiveFaceData: the lattice points found are not consistent with the vertices";
     order := apply(faceDataSort apply(#LP, j ->
             {if vertexPos#?(LP#j) then {-1, vertexPos#(LP#j)} else {lpDim#j, LP#j}, j}), last);
     LP = LP_order; lpFacets = lpFacets_order; lpDim = lpDim_order;
@@ -299,7 +334,7 @@ reflexiveFaceData(List, List, Function) := HashTable => (V, Wlist, fail) -> (
     -- check (e), for P*
     polarPos := set Wlist;
     if any(LV, row -> any(row, a -> a < -1)) or #select(LPM, m -> polarPos#?m) != s then
-        fail "the lattice points of the polar found are not consistent with the polar vertices";
+        error "reflexiveFaceData: the lattice points of the polar found are not consistent with the polar vertices";
     dualInteriorCount := tally apply(LV, row -> positions(row, a -> a == -1));
     annotated := faceDataSort for fS in faces list (
         (f, S) := fS;

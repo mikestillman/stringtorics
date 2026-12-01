@@ -1162,8 +1162,8 @@ doc ///
       isWellDefined Q
       isWellDefined(Q, CachedData)
   Caveat
-    The check computes the lattice points of the polytope and of its polar, which can take some
-    time when there are many of them.
+    With CachedData, the check computes the lattice points of the polytope and of its polar,
+    which can take some time when there are many of them.  Without it, no lattice points are computed.
   SeeAlso
     reflexivePolytope
     (dump, ReflexivePolytope)
