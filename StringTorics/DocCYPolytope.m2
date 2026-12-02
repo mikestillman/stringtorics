@@ -885,11 +885,12 @@ doc ///
     Q:ReflexivePolytope
   Outputs
     L:List
-      of lists of lists of integers, each representing a lattice automorphism matrix
+      of matrices over @TO ZZ@, the lattice automorphisms of {\tt Q}
   Description
     Text
-      Returns the list of all integer matrices $M$ (given as lists of rows) such that $M$ maps
-      the vertex set of $Q$ to itself, sorted.  The results are cached.
+      Returns the list of all integer matrices $M$ such that $M$ maps the vertex set of $Q$ to
+      itself (sorted by their lists of rows).  The results are cached; {\tt dump} writes them
+      as lists of rows.
 
       For large groups, use @TO automorphismGroupGenerators@ and @TO automorphismGroupOrder@,
       which do not list the whole group.  The option {\tt Limit} (default 10000) bounds the
@@ -926,7 +927,7 @@ doc ///
     Q:ReflexivePolytope
   Outputs
     L:List
-      of matrices (each a list of rows) generating the group of lattice automorphisms of $Q$
+      of matrices over @TO ZZ@ generating the group of lattice automorphisms of $Q$
     n:ZZ
       the order of this group
   Description
@@ -949,7 +950,7 @@ doc ///
     Example
       V = {{4,-1,-1,-1}, {-1,4,-1,-1}, {-1,-1,4,-1}, {-1,-1,-1,4}, {-1,-1,-1,-1}};
       Q = polar reflexivePolytope V
-      apply(automorphismGroupGenerators Q, matrix)
+      automorphismGroupGenerators Q
       automorphismGroupOrder Q
       #automorphisms Q
       d = 9;
@@ -1002,7 +1003,7 @@ doc ///
       The isomorphisms from $Q$ to $Q'$ are the products $M A$, for $A$ in
       @TO (automorphisms, ReflexivePolytope)@ applied to $Q$.
     Example
-      isos = apply(automorphisms Q, A -> M * matrix A)
+      isos = apply(automorphisms Q, A -> M * A)
       assert(#isos == automorphismGroupOrder Q)
     Text
       A reflexive polytope and its polar dual are usually not isomorphic.

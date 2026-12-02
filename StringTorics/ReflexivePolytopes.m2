@@ -543,16 +543,20 @@ computeAutomorphisms ReflexivePolytope := opts -> Q -> (
         );
     )
 
+-- automorphisms Q: the automorphisms, as a sorted list of matrices.  Q.cache#"automorphisms" has
+-- them as lists of rows (that is what dump writes); the Matrix objects are cached (not dumped)
+-- under "automorphismMatrices".
 automorphisms ReflexivePolytope := {Limit => automorphismLimitDefault} >> opts -> Q -> (
     computeAutomorphismMatrices(Q, Limit => opts.Limit);
-    Q.cache#"automorphisms"
+    Q.cache#"automorphismMatrices" ??= apply(Q.cache#"automorphisms", matrix)
     )
 
--- generators of the automorphism group of Q, as matrices (lists of rows), as in automorphisms Q
+-- generators of the automorphism group of Q, as matrices.  Q.cache#"automorphismGenerators" has them
+-- as lists of rows; the Matrix objects are cached under "automorphismGeneratorMatrices".
 automorphismGroupGenerators = method()
 automorphismGroupGenerators ReflexivePolytope := List => Q -> (
     if not Q.cache#?"automorphismGenerators" then automorphismData Q;
-    Q.cache#"automorphismGenerators"
+    Q.cache#"automorphismGeneratorMatrices" ??= apply(Q.cache#"automorphismGenerators", matrix)
     )
 
 automorphismGroupOrder = method()

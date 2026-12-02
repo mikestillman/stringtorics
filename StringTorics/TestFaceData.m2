@@ -271,12 +271,13 @@ TEST /// -- latticePolytopeAutomorphisms, and automorphisms of a ReflexivePolyto
   for tope in kreuzerSkarke 2 do (
       Q := reflexivePolytope tope;
       G := automorphisms Q;
-      assert(G === sort apply(isomorphisms(polytope Q, polytope Q, annotatedFaces Q, annotatedFaces Q), entries));
+      assert(all(G, A -> instance(A, Matrix)));
+      assert(apply(G, entries) === sort apply(isomorphisms(polytope Q, polytope Q, annotatedFaces Q, annotatedFaces Q), entries));
       assert(automorphismGroupOrder Q == #G);
       Q2 := reflexivePolytope(reverse vertices Q, entries transpose matrix tope);
       assert(automorphisms Q2 === G);
       -- the generators generate G (closure under multiplication)
-      gens := apply(automorphismGroupGenerators Q, matrix);
+      gens := automorphismGroupGenerators Q;
       E := set {entries id_(ZZ^4)};
       new' := toList E;
       while #new' > 0 do (
@@ -284,11 +285,11 @@ TEST /// -- latticePolytopeAutomorphisms, and automorphisms of a ReflexivePolyto
               e := entries(g * matrix m);
               if E#?e then continue else e);
           E = E + set new');
-      assert(sort toList E === G);
+      assert(sort toList E === apply(G, entries));
       -- the permutations of the rays agree with the matrices
       R := rays Q;
       P := automorphismsAsPermutations Q;
-      assert all(#G, j -> entries transpose(matrix G#j * transpose matrix R) === R_(P#j));
+      assert all(#G, j -> entries transpose(G#j * transpose matrix R) === R_(P#j));
       )
   -- h11 = 2, #1: the vertices span a sublattice of index 3.  12 permutations of the vertices
   -- preserve the pairing with the polar vertices, but only 6 of them come from lattice maps.
@@ -365,10 +366,10 @@ TEST /// -- latticePolytopeIsomorphism (FaceData.m2), and isomorphism, isIsomorp
   assert(instance(M, Matrix) and abs det M == 1 and maps(M, Q, Q'))
   assert(isIsomorphic(Q, Q') and isIsomorphic(Q', Q))
   -- all the isomorphisms Q -> Q' are M * A, for A in automorphisms Q
-  isos = apply(automorphisms Q, A -> M * matrix A);
+  isos = apply(automorphisms Q, A -> M * A);
   assert(#unique isos == automorphismGroupOrder Q and all(isos, N -> maps(N, Q, Q')))
   -- isomorphism(Q, Q) is an automorphism of Q
-  assert member(entries isomorphism(Q, Q), automorphisms Q)
+  assert member(isomorphism(Q, Q), automorphisms Q)
   -- Q' made from a Polyhedron (its polar vertices are not known yet)
   assert isIsomorphic(Q, reflexivePolytope polytope Q')
   -- not isomorphic
