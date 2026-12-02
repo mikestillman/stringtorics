@@ -149,7 +149,8 @@ reflexivePolytope(List, List) := ReflexivePolytope => opts -> (V, W) -> (
         error(fcn, ": the vertices and the polar vertices have different lengths");
     newReflexivePolytope(V, W, opts.ID)
     )
--- `reflexivePolytope`(V, W), with V and W matrices over ZZ, whose columns are the points.
+-- `reflexivePolytope`(V, W), with V and W matrices over ZZ: the columns of V are the vertices of
+-- the reflexive polytope, and the columns of W are the vertices of its polar dual (as above).
 reflexivePolytope(Matrix, Matrix) := ReflexivePolytope => opts -> (V, W) -> (
     if ring V =!= ZZ or ring W =!= ZZ then error "reflexivePolytope: expected matrices over ZZ";
     reflexivePolytope(entries transpose V, entries transpose W, opts)

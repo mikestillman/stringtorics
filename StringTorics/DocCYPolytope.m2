@@ -305,6 +305,253 @@ doc ///
 
 doc ///
   Key
+    (vertices, ReflexivePolytope)
+  Headline
+    the vertices of a reflexive polytope, in the order used for vertex indices
+  Usage
+    vertices Q
+  Inputs
+    Q:ReflexivePolytope
+  Outputs
+    :List
+      of lists of integers, the vertices of {\tt Q}
+  Description
+    Text
+      The order of this list is fixed when {\tt Q} is constructed, and all vertex indices refer
+      to it: e.g. the faces in @TO (annotatedFaces, ReflexivePolytope)@ are lists of vertex
+      indices, and @TO (latticePoints, ReflexivePolytope)@ begins with the vertices, in this order.
+      The order is:
+    Text
+      @UL {
+          {"sorted, for ", TO (reflexivePolytope, List), ", ", TO (reflexivePolytope, Matrix),
+              " and ", TO (reflexivePolytope, KSEntry), ";"},
+          {"the order given, for ", TO (reflexivePolytope, List, List), " (vertices and polar vertices);"},
+          {"the order of ", TT "vertexList P", ", for ", TO (reflexivePolytope, Polyhedron), "."}
+          }@
+    Text
+      Here the points given include a lattice point that is not a vertex (the origin).
+    Example
+      pts = {{1, 1, 2, -1}, {0, 0, -1, 1}, {0, -1, -1, 0}, {-1, 0, -1, 0},
+          {-1, -1, 0, 0}, {-1, -1, -1, 1}, {-1, -1, -1, 0}, {0, 0, 0, 0}}
+      Q = reflexivePolytope pts
+      vertices Q
+      assert(vertices Q === sort drop(pts, -1))
+      assert(take(latticePoints Q, #vertices Q) === vertices Q)
+    Text
+      The vertices are stored in {\tt Q} itself (they are part of its input data, see
+      @TO (isWellDefined, ReflexivePolytope)@), so this does no computation.
+  SeeAlso
+    (polar, ReflexivePolytope)
+    (latticePoints, ReflexivePolytope)
+    (rays, ReflexivePolytope)
+    reflexivePolytope
+///
+
+doc ///
+  Key
+    (rays, ReflexivePolytope)
+    [(rays, ReflexivePolytope), InteriorFacets]
+  Headline
+    the lattice points of a reflexive polytope which give the rays of its fans
+  Usage
+    rays Q
+    rays(Q, InteriorFacets => true)
+  Inputs
+    Q:ReflexivePolytope
+    InteriorFacets => Boolean
+      whether to include the lattice points in the interiors of facets
+  Outputs
+    :List
+      of lists of integers: the nonzero lattice points of {\tt Q} which are not in the interior of a facet
+      (with {\tt InteriorFacets => true}: all nonzero lattice points)
+  Description
+    Text
+      These are the lattice points whose minimal face has dimension at most $d-2$, where
+      $d$ is the dimension of {\tt Q} (at most $d-1$ with {\tt InteriorFacets => true}).
+      A Batyrev Calabi-Yau hypersurface is given by a fine regular star triangulation of
+      these points, and the rays of the corresponding fan are exactly these points; the lattice
+      points in the interiors of facets give divisors of the toric variety that do not meet
+      the Calabi-Yau hypersurface, so are left out by default.
+    Text
+      The list is an initial part of @TO (latticePoints, ReflexivePolytope)@ (which is sorted
+      by the dimension of the minimal face), so the $i$-th ray is the $i$-th lattice point.
+      The toric divisors $D_i$ (e.g. in @TO (degrees, ReflexivePolytope)@ and
+      @TO (basisIndices, ReflexivePolytope)@) are indexed by the positions in this list.
+    Text
+      For the cube, the 8 vertices and the 12 midpoints of the edges are the rays; the 6 centers
+      of the facets are lattice points in the interiors of facets.
+    Example
+      Q = reflexivePolytope {{-1, -1, -1}, {1, -1, -1}, {-1, 1, -1}, {1, 1, -1},
+          {-1, -1, 1}, {1, -1, 1}, {-1, 1, 1}, {1, 1, 1}};
+      rays Q
+      tally faceDimensions Q
+      assert(#rays Q == 20)
+      assert(#rays(Q, InteriorFacets => true) == 26)
+      assert(rays Q === take(latticePoints Q, #rays Q))
+    Text
+      The lattice points are computed (and cached in {\tt Q}) the first time they are needed.
+  SeeAlso
+    (latticePoints, ReflexivePolytope)
+    (faceDimensions, ReflexivePolytope)
+    (degrees, ReflexivePolytope)
+    (findAllFRSTs, ReflexivePolytope)
+///
+
+doc ///
+  Key
+    (polar, ReflexivePolytope)
+  Headline
+    the polar dual of a reflexive polytope
+  Usage
+    P = polar Q
+  Inputs
+    Q:ReflexivePolytope
+  Outputs
+    P:ReflexivePolytope
+      the polar dual $\{m \mid \langle m, x \rangle \ge -1 \text{ for all } x \in Q\}$ of {\tt Q}
+  Description
+    Text
+      The polar dual of a reflexive polytope is again reflexive, and its vertices are the
+      inner normal vectors of the facets of {\tt Q}, scaled to be primitive.  The vertices of
+      {\tt P} are the polar vertices of {\tt Q}, in their order in {\tt Q}, and the polar vertices
+      of {\tt P} are the vertices of {\tt Q}, in their order.  So {\tt polar polar Q} has the same
+      vertices as {\tt Q}, in the same order.
+    Text
+      The polar vertices of {\tt Q} are known if {\tt Q} was made by
+      @TO (reflexivePolytope, List, List)@ (then they are in the order given), or from a list,
+      a matrix or a Kreuzer-Skarke entry (sorted).  Otherwise (for {\tt Q} made from a
+      @TO "Polyhedra::Polyhedron"@) they are computed here, sorted, and stored in {\tt Q}.
+    Example
+      tope = KSEntry "4 9  M:22 9 N:14 8 H:10,18 [-16] id:0
+             1   0   1   0   2   0  -2  -2  -2
+             0   1   0   0  -1   1   1  -1   1
+             0   0   2   0   1   1  -3  -1  -4
+             0   0   0   1   1   1  -1  -1  -2";
+      Q = reflexivePolytope tope
+      P = polar Q
+      vertices P
+      assert(vertices polar P === vertices Q)
+      (#latticePoints Q, #latticePoints P)
+    Text
+      For a reflexive polytope of dimension 4, the Hodge numbers of the Calabi-Yau 3-folds
+      of {\tt Q} and of {\tt P} are exchanged (Batyrev's mirror symmetry).
+    Example
+      (hh^(1,1) Q, hh^(1,2) Q)
+      assert((hh^(1,1) P, hh^(1,2) P) == (hh^(1,2) Q, hh^(1,1) Q))
+  Caveat
+    The id of {\tt P} is 0, and none of the data cached in {\tt Q} (besides the vertices) is
+    carried over to {\tt P}.
+  SeeAlso
+    (vertices, ReflexivePolytope)
+    (reflexivePolytope, List, List)
+    (isWellDefined, ReflexivePolytope)
+///
+
+doc ///
+  Key
+    (reflexivePolytope, List, List)
+    (reflexivePolytope, Matrix, Matrix)
+  Headline
+    a reflexive polytope from its vertices and the vertices of its polar, in given orders
+  Usage
+    Q = reflexivePolytope(V, W)
+  Inputs
+    V:List
+      of lists of integers (or a @TO Matrix@ over @TO ZZ@ whose columns are these): the vertices of a reflexive polytope
+    W:List
+      of lists of integers (or a @TO Matrix@ over @TO ZZ@ whose columns are these): the vertices of its polar dual
+    ID => ZZ
+      the id of {\tt Q} (default: 0)
+  Outputs
+    Q:ReflexivePolytope
+      with vertices {\tt V} and polar vertices {\tt W}, each in the order given
+  Description
+    Text
+      Use this to fix the orders of the vertices and of the polar vertices, e.g. to match
+      a paper, or a computation done elsewhere: the vertex indices (and the indices of
+      the polar vertices, i.e. of the facets) used by {\tt Q} then agree with theirs.
+      With the other constructors, both lists are sorted.
+    Example
+      V = {{-1, -1, -1, 1}, {-1, -1, -1, 0}, {-1, -1, 0, 0}, {-1, 0, -1, 0},
+          {0, -1, -1, 0}, {0, 0, -1, 1}, {1, 1, 2, -1}};
+      W = vertices polar reflexivePolytope V;
+      Q = reflexivePolytope(reverse V, W)
+      vertices Q
+      take(latticePoints Q, 7)
+      assert(vertices Q === reverse V)
+      assert(vertices polar Q === W)
+    Text
+      Only the shapes of {\tt V} and {\tt W} are checked here: both must be nonempty lists of
+      distinct lists of integers of the same length, each spanning a full dimensional polytope.
+      That they are the vertices of a reflexive polytope and of its polar is checked exactly
+      when the face data (e.g. @TO (latticePoints, ReflexivePolytope)@) is first computed,
+      which gives an error otherwise, or by @TO (isWellDefined, ReflexivePolytope)@.
+    Example
+      Q1 = reflexivePolytope(V, drop(W, 1));
+      isWellDefined Q1
+  SeeAlso
+    reflexivePolytope
+    (vertices, ReflexivePolytope)
+    (polar, ReflexivePolytope)
+    (isWellDefined, ReflexivePolytope)
+///
+
+doc ///
+  Key
+    (degrees, ReflexivePolytope)
+  Headline
+    the GLSM charge matrix: the degrees of the toric divisors
+  Usage
+    degrees Q
+  Inputs
+    Q:ReflexivePolytope
+  Outputs
+    :List
+      of $n$ lists of $n-d$ integers, where $n$ is the number of @TO2((rays, ReflexivePolytope), "rays")@ of {\tt Q}, and $d$ is the dimension of {\tt Q}
+  Description
+    Text
+      The $i$-th element is the class of the toric divisor $D_i$ (corresponding to the
+      $i$-th ray $v_i$) in the divisor class group $\mathbb{Z}^{n-d}$ of the toric varieties
+      of {\tt Q}, i.e. the degree of the $i$-th variable of their Cox rings.  Equivalently, the
+      columns of {\tt matrix degrees Q} are a $\mathbb{Z}$-basis of the integer linear relations
+      $\sum_i c_i v_i = 0$ among the rays.
+    Text
+      The basis of the class group is $D_b$, for $b$ in a set $B$ of $n-d$ ray indices, so these
+      degrees form an identity matrix on the rows in $B$.  $B$ is chosen to contain the
+      non-favorable divisors (lattice points in the interiors of 2-faces whose dual faces have
+      interior points); @TO (basisIndices, ReflexivePolytope)@ gives $B$, with each non-favorable
+      divisor $i$ replaced by the pairs $(i, j)$.
+    Text
+      Here is a non-favorable example: $h^{1,1} = 10$, but there are only $13 - 4 = 9$ degree
+      columns; the divisor $D_{12}$ splits into 2 divisors on the Calabi-Yau hypersurface.
+    Example
+      tope = KSEntry "4 9  M:22 9 N:14 8 H:10,18 [-16] id:0
+             1   0   1   0   2   0  -2  -2  -2
+             0   1   0   0  -1   1   1  -1   1
+             0   0   2   0   1   1  -3  -1  -4
+             0   0   0   1   1   1  -1  -1  -2";
+      Q = reflexivePolytope tope;
+      transpose matrix degrees Q
+      basisIndices Q
+      hh^(1,1) Q
+      assert(transpose matrix rays Q * matrix degrees Q == 0)
+    Text
+      The result is cached in {\tt Q}, together with the basis indices.
+  Caveat
+    $B$ is found by a search (pseudo-random, but reproducible), so it is not canonical, and
+    may change in later versions.  If there is no such $B$ (i.e. no basis of the class group
+    of toric divisors containing all the non-favorable divisors) this gives an error;
+    this happens, e.g., for the polytope with $h^{1,1} = 10$ and id 6 in the Kreuzer-Skarke list.
+    The treatment of non-favorable divisors assumes {\tt dim Q} is 4.
+  SeeAlso
+    (basisIndices, ReflexivePolytope)
+    (rays, ReflexivePolytope)
+    (isFavorable, ReflexivePolytope)
+    (hh, Sequence, ReflexivePolytope)
+///
+
+doc ///
+  Key
     (latticePoints, ReflexivePolytope)
   Headline
     lattice points on a reflexive polytope
