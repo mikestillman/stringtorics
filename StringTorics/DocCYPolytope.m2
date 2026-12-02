@@ -1,31 +1,77 @@
 doc ///
-    Key 
+    Key
         "working with reflexive polytopes"
     Headline
-        information about the basic constructors
+        constructing reflexive polytopes, and computing with them
     Description
         Text
-          A reflexive polytope is a lattice polytope (all vertices are
-          integer points), whose polar dual is also a lattice
-          polytope.  A reflexive polytope always has exactly one
-          lattice point in the interior, which we take to be the
-          origin.  The polar dual of a reflexive polytope is also a
-          reflexive polytope.
+          A reflexive polytope is a full dimensional lattice polytope (all vertices are
+          integer points) containing the origin in its interior, whose polar dual
+          $\{m \mid \langle m, x \rangle \ge -1 \text{ for all } x\}$ is also a lattice polytope.
+          Then the origin is its only interior lattice point, and the polar dual is also
+          reflexive.  In this package, a reflexive polytope is an object of type
+          @TO ReflexivePolytope@, and is thought of as lying in the "N" lattice: its lattice
+          points give the rays of the toric varieties in which the Batyrev Calabi-Yau
+          hypersurfaces live.
         Text
-          An important way to make reflexive polytopes is to
-          
+          @SUBSECTION "Where to find reflexive polytopes"@
+        Text
+          Reflexive polytopes are classified, up to lattice isomorphism (i.e. up to $GL(d, \mathbb{Z})$),
+          in dimensions 2, 3 and 4.
+        Text
+          @UL {
+              {"Dimension 2: there are 16 reflexive polygons, listed in ", TO "reflexive polygons", "."},
+              {"Dimension 3: there are 4319; ", TO "ReflexivePolytopesDB::kreuzerSkarkeDim3", " gives the list (Kreuzer and Skarke)."},
+              {"Dimension 4: there are 473,800,776 (Kreuzer and Skarke); ", TO "ReflexivePolytopesDB::kreuzerSkarke",
+                  " gives them, by Hodge numbers of the Calabi-Yau 3-folds."},
+              {"Any dimension: a reflexive weight system (see ", TO "PALPInterface::weightSystem", " and ",
+                  TO "PALPInterface::palpIsReflexive", ") gives a reflexive polytope, whose vertices (in the N lattice) are given by ",
+                  TO "PALPInterface::palpNVertices", "; see ", TO reflexivePolytope, " for an example."},
+              {"Smooth Fano toric varieties: the rays of a smooth Fano toric variety are the vertices of a reflexive polytope. ",
+                  TO "NormalToricVarieties::smoothFanoToricVariety", " gives all of them in dimensions at most 6 ",
+                  "(there are 1, 5, 18, 124, 866 and 7622 of them in dimensions 1 to 6)."}
+              }@
+        Text
+          The entries of the Kreuzer-Skarke lists, and lists or matrices of vertices, can be given
+          to @TO reflexivePolytope@.
+        Example
+          H = reflexivePolytope {{1, 0}, {1, 1}, {0, 1}, {-1, 0}, {-1, -1}, {0, -1}}
+          vertices polar H
+          topes = kreuzerSkarkeDim3();
+          #topes
+          Q = reflexivePolytope topes#1000
+          latticePoints Q
+          X = smoothFanoToricVariety(4, 30);
+          QX = reflexivePolytope rays X
+          assert(vertices QX === sort rays X)
+          (hh^(1,1) QX, hh^(1,2) QX)
+        Text
+          Two lattice polytopes are lattice isomorphic exactly when the matrices of their vertices
+          have the same normal form, @TO "PALPInterface::palpNormalForm"@.  Here we change the
+          coordinates of {\tt Q} by a matrix in $GL(3, \mathbb{Z})$.
+        Example
+          g = matrix {{1, 2, 0}, {0, 1, 0}, {3, 0, 1}};
+          Q' = reflexivePolytope(g * transpose matrix vertices Q)
+          vertices Q' == vertices Q
+          palpNormalForm transpose matrix vertices Q' == palpNormalForm transpose matrix vertices Q
     	Text
     	    @SUBSECTION "Constructors for reflexive polytopes"@
 	Text
     	    @UL {
-        	TO reflexivePolytope
+        	TO reflexivePolytope,
+                TO (reflexivePolytope, List, List),
+                TO (reflexivePolytope, String),
+                TO (dump, ReflexivePolytope)
     	    }@
     	Text
     	    @SUBSECTION "Useful functions"@
 	Text
     	    @UL {
 --                TO (normalForm, ReflexivePolytope),
-        	TO (polar, ReflexivePolytope)
+        	TO (polar, ReflexivePolytope),
+                TO (isWellDefined, ReflexivePolytope),
+                TO (label, ReflexivePolytope),
+                TO "PALPInterface::palpNormalForm"
     	    }@
     	Text
     	    @SUBSECTION "Face structure and combinatorics"@
@@ -38,6 +84,7 @@ doc ///
                 TO (faceDimensions, ReflexivePolytope),
                 TO (faceDimension, ReflexivePolytope, ZZ),
                 TO (automorphisms, ReflexivePolytope),
+                TO (automorphismGroupGenerators, ReflexivePolytope),
                 TO (automorphismsAsPermutations, ReflexivePolytope)
 --                TO (genus, ReflexivePolytope, List)
 --                should have Erhart polynomial too!
@@ -58,13 +105,13 @@ doc ///
     	    @SUBSECTION "Features common to all Calabi-Yau hypersurfaces arising from a polytope"@
 	Text
     	    @UL {
-        	TO (degrees, ReflexivePolytope),
                 TO (rays, ReflexivePolytope),
+        	TO (degrees, ReflexivePolytope),
                 TO (basisIndices, ReflexivePolytope),
                 TO (isFavorable, ReflexivePolytope),
                 TO (hh, Sequence, ReflexivePolytope),
     	    }@
-        
+
     SeeAlso
         "creating and using Batyrev Calabi-Yau hypersurfaces"
         "working with intersection numbers and intersection rings"
@@ -79,133 +126,223 @@ doc ///
 
 doc ///
   Key
-    ReflexivePolytope
+    "reflexive polygons"
   Headline
-    data for a reflexive polytope
+    the 16 reflexive polygons
   Description
     Text
-      This type encapsulates the data in a reflexive polytope.  In a toric variety setting,
-      you should think of this polytope as being in the "N" lattice.  An object of this
-      type can contain cached information, which is useful when constructing Calabi-Yau varieties
-      from this polytope (usually as hypersurfaces or complete intersections in associated
-      toric varieties, see @TO "Batyrev construction"@.
-    Text
-      A {\tt ReflexivePolytope} can be constructed from vertices of a reflexive polytope.
-    Text
-      For example, let's start with a dimension 3 reflexive polytope: the cube.
-      We use @TO reflexivePolytope@ to create the corresponding Macaulay2 object.
+      Up to lattice isomorphism (i.e. up to $GL(2, \mathbb{Z})$), there are exactly 16 reflexive
+      polygons; see e.g. the pictures in Cox, Little and Schenck, {\it Toric Varieties}, p. 382.
+      Here they are, each given by its vertices in PALP normal form
+      (@TO "PALPInterface::palpNormalForm"@), sorted by the number of boundary lattice points,
+      then by the number of vertices.  (This list was found by taking the reflexive convex
+      hulls of the subsets of the lattice points of the three maximal reflexive polygons, and
+      removing duplicates by their normal forms.)
     Example
-      verts = {
-          {-1, -1, -1}, {1, -1, -1}, {-1, 1, -1}, {1, 1, -1},
-          {-1, -1, 1}, {1, -1, 1}, {-1, 1, 1}, {1, 1, 1}}
-      Q = reflexivePolytope verts
-      dim Q
-      isWellDefined Q
+      polygons = {
+          {{1, 0}, {0, 1}, {-1, -1}},
+          {{1, 0}, {0, 1}, {-2, -1}},
+          {{1, 0}, {-1, 0}, {0, 1}, {1, -1}},
+          {{1, 0}, {0, 1}, {0, -1}, {-1, 0}},
+          {{1, 0}, {0, 1}, {-1, -1}, {-1, 1}},
+          {{1, 0}, {0, 1}, {0, -1}, {-1, 0}, {1, 1}},
+          {{1, 0}, {0, 1}, {-3, -2}},
+          {{1, 0}, {0, 1}, {0, -1}, {-2, 1}},
+          {{1, 0}, {0, 1}, {0, -1}, {-1, 1}, {-1, -1}},
+          {{1, 0}, {0, 1}, {1, -1}, {-1, 1}, {0, -1}, {-1, 0}},
+          {{1, 0}, {0, 1}, {-1, 1}, {-1, -2}},
+          {{1, 0}, {0, 1}, {-1, 1}, {1, -1}, {-1, -1}},
+          {{1, 0}, {1, 2}, {-3, -2}},
+          {{1, 0}, {1, 2}, {-1, -2}, {-1, 0}},
+          {{1, 0}, {0, 1}, {-2, 1}, {1, -2}},
+          {{1, 0}, {1, 3}, {-2, -3}}
+          };
+      Qs = apply(polygons, V -> reflexivePolytope V);
+      apply(Qs, Q -> (#latticePoints Q - 1, #vertices Q)) -- (number of boundary points, number of vertices)
     Text
-      Given a {\tt ReflexivePolytope}, the method @TO (rays,ReflexivePolytope)@
-      returns a list of the boundary lattice points
-      not in facets.  This might seem like a peculiar definition, but we often consider a triangulation of
-      this point set (e.g. of the reflexive polytope), and then consider fans whose cones are the cones over
-      the faces in this triangulation.  The rays in this fan are precisely the output of {\tt rays}.
-      Each lattice point is contained in some minimal face of the polytope.
-      {\tt faceDimensions} gives the list of the dimensions of this minimal face, over all "rays" of $Q$.
+      The vertices of the first polygon are the rays of the fan of $\mathbb{P}^2$, those of the
+      second, seventh and fourth give $\mathbb{P}(1,1,2)$, $\mathbb{P}(1,2,3)$ and
+      $\mathbb{P}^1 \times \mathbb{P}^1$, and the hexagon gives the del Pezzo surface of degree 6.
+    Text
+      Some checks.  The 16 normal forms are distinct, and each entry is its own normal form; so
+      no two of these polygons are isomorphic.  The polar dual of each is again in the list, and
+      (the "12 theorem") the numbers of boundary lattice points of a reflexive polygon and of its
+      polar dual add up to 12.  Four of them are self-dual.
     Example
-      rays Q
-      faceDimensions Q
-      tally oo
+      nf = V -> palpNormalForm transpose matrix V;
+      nfs = apply(polygons, nf);
+      assert(#unique nfs == 16)
+      assert all(16, i -> nfs#i == transpose matrix polygons#i)
+      dualIndex = apply(Qs, Q -> (N := nf vertices polar Q; position(nfs, M -> M == N)))
+      assert all(16, i -> #latticePoints Qs#i + #latticePoints Qs#(dualIndex#i) - 2 == 12)
+      selfDual = select(16, i -> dualIndex#i == i)
+      assert(#selfDual == 4)
     Text
-      Note that there are 8 vertices, and 12 lattice points in edges.
-    Text
-      We can obtain the polyhedron (as an object from the @TO Polyhedra@ package).
-      TODO: downplay this?
+      The 5 smooth Fano toric surfaces (@TO "NormalToricVarieties::smoothFanoToricVariety"@) give 5 of
+      these polygons (the convex hulls of their rays).
     Example
-      P2 = polytope Q
-      isReflexive P2
-      vertices P2
-      matrix {latticePoints P2}
-      entries transpose oo
-      latticePoints Q
-    Text
-      Notice that latticePoints of the {\tt Polyhedra} object, {\tt P2} are in a different order
-      than the lattice points from the {\tt ReflexivePolytope} $Q$  All indices for a ReflexivePolytope
-      object (faces, maximal cones, etc) {\it all} refer to the order of rays/lattice points from $Q$.
+      smoothFano = apply(5, i -> (N := nf rays smoothFanoToricVariety(2, i); position(nfs, M -> M == N)))
+      assert(#unique smoothFano == 5)
+  Caveat
+    The order of the vertices in each entry is that of the PALP normal form, but
+    @TO reflexivePolytope@ sorts them; use @TO (reflexivePolytope, List, List)@ to keep this order.
+    This list will move to the ReflexivePolytopesDB package.
   SeeAlso
-      CalabiYauInToric
-      reflexivePolytope
+    "working with reflexive polytopes"
+    reflexivePolytope
+    "PALPInterface::palpNormalForm"
+    "ReflexivePolytopesDB::kreuzerSkarkeDim3"
+    "NormalToricVarieties::smoothFanoToricVariety"
+///
+
+doc ///
+  Key
+    ReflexivePolytope
+  Headline
+    the type of reflexive polytopes
+  Description
+    Text
+      An object {\tt Q} of this type represents a reflexive polytope (see
+      @TO "working with reflexive polytopes"@), thought of as lying in the "N" lattice, from
+      which Batyrev Calabi-Yau hypersurfaces in toric varieties are constructed (see
+      @TO "creating and using Batyrev Calabi-Yau hypersurfaces"@).  Objects of this type are
+      made with @TO reflexivePolytope@.
+    Text
+      {\tt Q} contains only its vertices (@TO (vertices, ReflexivePolytope)@) and an integer id
+      (@TO (label, ReflexivePolytope)@).  Everything else (lattice points, faces, the polar
+      vertices, the GLSM charges, Hodge numbers, automorphisms, triangulations) is computed
+      when first needed, and cached in {\tt Q.cache}.  @TO (dump, ReflexivePolytope)@ writes
+      {\tt Q} and its cached data to a string, from which @TO (reflexivePolytope, String)@
+      recreates it.
+    Text
+      Indices refer to fixed orders.  The order of the vertices is fixed when {\tt Q} is made.
+      The lattice points (@TO (latticePoints, ReflexivePolytope)@) are: first the vertices,
+      in this order, then the other lattice points, sorted by the dimension of their
+      minimal face, and then lexicographically, so that the origin comes last.  The
+      @TO2((rays, ReflexivePolytope), "rays")@ are an initial part of this list, and the toric
+      divisors are indexed by their positions.  Faces of {\tt Q} are given by lists of vertex
+      indices (@TO (annotatedFaces, ReflexivePolytope)@).
+    Text
+      For example, the 3-dimensional cube is reflexive.  Its polar dual is the octahedron.
+    Example
+      Q = reflexivePolytope {{-1, -1, -1}, {1, -1, -1}, {-1, 1, -1}, {1, 1, -1},
+          {-1, -1, 1}, {1, -1, 1}, {-1, 1, 1}, {1, 1, 1}}
+      dim Q
+      vertices Q
+      latticePoints Q
+      tally faceDimensions Q
+      vertices polar Q
+      assert isWellDefined Q
+    Text
+      The cache of {\tt Q} now contains the face data (and the polar vertices).
+    Example
+      sort keys Q.cache
+    Text
+      The polytope can be given to the @TO "Polyhedra::Polyhedra"@ package as {\tt polytope Q},
+      but the face data computed there (e.g. the order of the lattice points) does not follow
+      the conventions above.
+  SeeAlso
+    "working with reflexive polytopes"
+    reflexivePolytope
+    CalabiYauInToric
 ///
  
 doc ///
   Key
     reflexivePolytope
-    (reflexivePolytope, Matrix)
     (reflexivePolytope, List)
-    (reflexivePolytope, Polyhedron)
+    (reflexivePolytope, Matrix)
     (reflexivePolytope, KSEntry)
+    (reflexivePolytope, Polyhedron)
+    [reflexivePolytope, ID]
   Headline
-    construction of a ReflexivePolytope (reflexive polytope)
+    construct a reflexive polytope
   Usage
-    Q = reflexivePolytope A
+    Q = reflexivePolytope pts
+    Q = reflexivePolytope tope
+    Q = reflexivePolytope P
   Inputs
-    A:{Matrix,List,Polyhedron,KSEntry}
+    pts:List
+      of lists of integers, lattice points whose convex hull is reflexive (they need not all be
+      vertices), or a @TO Matrix@ over @TO ZZ@ whose columns are these points
+    tope:KSEntry
+      an entry of the Kreuzer-Skarke list of 4-dimensional reflexive polytopes
+    P:Polyhedron
+      a reflexive polytope, from the @TO "Polyhedra::Polyhedra"@ package
+    ID => ZZ
+      an integer label for {\tt Q}, see @TO (label, ReflexivePolytope)@.  The default
+      (@TO null@) means 0, except for a {\tt KSEntry}, where it means the id of the entry.
   Outputs
     Q:ReflexivePolytope
   Description
     Text
-      A ReflexivePolytope contains the data associated to a reflexive
-      polytope.  One is most easily constructed from vertices for this
-      polytope (given either an integer matrix whose columns are these
-      vertices, or a list of these vertices, or a @TO "Polyhedron"@
-      object from the @TO "Polyhedra"@ package.
-
-      Some of these constructors do not fully check that the result is a reflexive polytope
-      (e.g. the one taking both the vertices and the polar vertices).
-      Use @TO (isWellDefined, ReflexivePolytope)@ to check this.
-      
-      One direct way to construct this reflexive polytope is to give it a
-      list of (integer) vertices or various points.  The function takes the
-      convex hull of these points, and returns the reflexive polytope.
+      Given a list (or matrix) of lattice points, {\tt Q} is their convex hull.  This gives an
+      error if the convex hull is not full dimensional, does not have the origin in its
+      interior, or is not reflexive.  The vertices of {\tt Q}, and of its polar dual, are sorted.
     Example
-      verts = {{-1, -1, -1, 1}, {-1, -1, -1, 0}, {-1, -1, 0, 0}, {-1, 0, -1, 0},
-          {0, -1, -1, 0}, {0, 0, -1, 1}, {1, 1, 2, -1}}
-      Q = reflexivePolytope verts
+      pts = {{-1, -1, -1, 1}, {-1, -1, -1, 0}, {-1, -1, 0, 0}, {-1, 0, -1, 0},
+          {0, -1, -1, 0}, {0, 0, -1, 1}, {1, 1, 2, -1}, {0, 0, 0, 0}}
+      Q = reflexivePolytope pts
       vertices Q
-      P2 = polytope Q
-      isReflexive P2
+      Q1 = reflexivePolytope transpose matrix latticePoints Q;
+      assert(vertices Q1 === vertices Q)
     Text
-      Instead of a list of points, you may also give a matrix whose columns are
-      integral points.  The convex hull of these is constructed.
+      A Kreuzer-Skarke entry (as returned by @TO "ReflexivePolytopesDB::kreuzerSkarke"@)
+      lists the vertices of a polytope in the "M" lattice, as the columns of a matrix.  The
+      result is its polar dual, in the "N" lattice.  The id of the entry (here 100) is used
+      as the label of {\tt Q}.
     Example
-      pts = transpose matrix latticePoints Q
-      Q1 = reflexivePolytope pts
-      vertices Q1 === vertices Q
+      tope = KSEntry "4 11  M:100 11 N:8 7 H:3,81 [-156] id:100
+         1   0   0   1   0   0   3  -2   3  -3  -3
+         0   1   0   0   1   0  -2   3  -3   3  -3
+         0   0   1   0   0   1  -2  -2  -2  -2   4
+         0   0   0   2   2   3  -2  -2  -3  -3   3";
+      Q2 = reflexivePolytope tope
+      label Q2
+      assert(vertices Q2 === vertices Q)
+      assert((hh^(1,1) Q2, hh^(1,2) Q2) == (3, 81))
     Text
-      If you call reflexivePolytope with a polytope as its argument (which happens to be
-      reflexive), you get a ReflexivePolytope referring to the same polytope.
+      A reflexive weight system gives a reflexive polytope.  @TO "PALPInterface::palpNVertices"@
+      gives the matrix of its vertices (in the N lattice), which can be given to
+      {\tt reflexivePolytope}.  Check first with @TO "PALPInterface::palpIsReflexive"@: for a
+      weight system that is not reflexive, {\tt reflexivePolytope} gives an error.  Here is the
+      weight system of the quintic 3-fold.
     Example
-      P2 = polytope Q
-      Q2 = reflexivePolytope P2
-      vertices Q2 == vertices Q
+      ws = weightSystem {{5, 1, 1, 1, 1, 1}}
+      assert palpIsReflexive ws
+      Q4 = reflexivePolytope palpNVertices ws
+      vertices Q4
+      assert((hh^(1,1) Q4, hh^(1,2) Q4) == (1, 101))
     Text
-      Finally, perhaps the easiest way to generate reflexive polytopes (of dimension 4)
-      is to use the Kreuzer-Skarke database.  This one assumes that the entry is for the
-      polytope on the "M" lattice side, so it computes the polar dual on the "N" lattice side.
-
-      This particular example happens to match the input above.
-      For dimension 4 polytopes, the Kreuzer-Skarke database is generally
-      arranged by a number $h^{1,1}$, which is information
-      corresponding to a Calabi-Yau hypersurface in a toric variety
-      constructed via this polytope.
+      A reflexive @TO "Polyhedra::Polyhedron"@ can also be given.  Then the vertices of
+      {\tt Q} are in the order of {\tt vertexList P}.  This is the only constructor that uses
+      the {\tt Polyhedra} package.
     Example
-      topes = kreuzerSkarke 3;
-      tope = topes_100
-      Q3 = reflexivePolytope tope
-      vertices Q3 == vertices Q
-      --(hh^(1,1) Q3, hh^(1,2) Q3)
+      P = convexHull transpose matrix pts;
+      Q3 = reflexivePolytope P;
+      assert(sort vertices Q3 === vertices Q)
+    Text
+      To choose the orders of the vertices and of the polar vertices, use
+      @TO (reflexivePolytope, List, List)@.  To recreate a reflexive polytope written by
+      @TO (dump, ReflexivePolytope)@, use @TO (reflexivePolytope, String)@.
+    Text
+      None of the constructors computes the lattice points or the face data; these are
+      computed when first needed (and cached in {\tt Q}).
+  Caveat
+    The vertices and polar vertices that these constructors compute (with normaliz, which does
+    not detect integer overflow in all cases) are checked exactly only when the face data is
+    first computed, or by @TO (isWellDefined, ReflexivePolytope)@.
   SeeAlso
+    ReflexivePolytope
+    "working with reflexive polytopes"
     (vertices, ReflexivePolytope)
-    (latticePoints, ReflexivePolytope)
-    (rays, ReflexivePolytope)
-    (annotatedFaces, ReflexivePolytope)
+    (polar, ReflexivePolytope)
+    (isWellDefined, ReflexivePolytope)
+    "ReflexivePolytopesDB::kreuzerSkarke"
+    "ReflexivePolytopesDB::kreuzerSkarkeDim3"
+    "PALPInterface::palpNVertices"
+    "PALPInterface::palpNormalForm"
+    "NormalToricVarieties::smoothFanoToricVariety"
 ///
 
 doc ///
@@ -1217,7 +1354,7 @@ doc ///
       you should think of this polytope as being in the "N" lattice.  An object of this
       type can contain cached information, which is useful when constructing Calabi-Yau varieties
       from this polytope (usually as hypersurfaces or complete intersections in associated
-      toric varieties, see @TO "Batyrev construction"@.
+      toric varieties, see @TO "creating and using Batyrev Calabi-Yau hypersurfaces"@.
     Text
       A {\tt CYPolytope} can be constructed from vertices of a reflexive polytope.
     Text
