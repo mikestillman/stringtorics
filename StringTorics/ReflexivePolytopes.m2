@@ -472,9 +472,25 @@ hh(Sequence, ReflexivePolytope) := (pq, Q) -> (
 ------------------------------------
 -- Isomorphisms and automorphisms --
 ------------------------------------
--- The heavy lifting (such as it is) is in MyPolyhedra.m2
-isomorphisms(ReflexivePolytope, ReflexivePolytope) := (P, Q) -> (
-    isomorphisms(polytope P, polytope Q, annotatedFaces P, annotatedFaces Q)
+-- latticePolytopeData Q: the sequence (V, U, b) describing Q, as used by latticePolytopeAutomorphisms
+-- and latticePolytopeIsomorphism (FaceData.m2): the vertices, the polar vertices, and all b_k = 1.
+-- Computes the polar vertices (and caches them in Q) if needed.
+latticePolytopeData = method()
+latticePolytopeData ReflexivePolytope := Sequence => Q -> (
+    W := Q.cache#"polarVertices" ??= polarVerticesOfReflexive vertices Q;
+    (vertices Q, W, toList(#W : 1))
+    )
+
+-- isomorphism(Q, Q'): a lattice isomorphism from Q to Q', i.e. a matrix M in GL_d(ZZ) with M Q = Q'
+-- (as Q and Q' are reflexive, there is no translation), or null if Q and Q' are not isomorphic.
+-- All the isomorphisms are M * A, for A in automorphisms Q.  The options (of the Core method) are ignored.
+isomorphism(ReflexivePolytope, ReflexivePolytope) := opts -> (Q, Q') -> (
+    H := latticePolytopeIsomorphism(latticePolytopeData Q, latticePolytopeData Q');
+    if H === null then null else H#"matrix"
+    )
+
+isIsomorphic(ReflexivePolytope, ReflexivePolytope) := Boolean => opts -> (Q, Q') -> (
+    isomorphism(Q, Q') =!= null
     )
 
 -- automorphismData Q: the automorphism group of Q, from latticePolytopeAutomorphisms (FaceData.m2),
@@ -482,8 +498,7 @@ isomorphisms(ReflexivePolytope, ReflexivePolytope) := (P, Q) -> (
 -- "automorphismGenerators" (matrices, as lists of rows) and "automorphismGroupOrder" in Q.cache.
 automorphismData = method()
 automorphismData ReflexivePolytope := HashTable => Q -> (
-    W := Q.cache#"polarVertices" ??= polarVerticesOfReflexive vertices Q;
-    H := latticePolytopeAutomorphisms(vertices Q, W, toList(#W : 1));
+    H := latticePolytopeAutomorphisms latticePolytopeData Q;
     -- Q is reflexive, so each automorphism fixes the origin: x |-> M x
     Q.cache#"automorphismGenerators" = apply(H#"generators", g -> entries first automorphismMatrix(H, g));
     Q.cache#"automorphismGroupOrder" = H#"order";

@@ -391,9 +391,21 @@ reflexiveFaceDataFromPolar List := HashTable => W -> reflexiveFaceData(polarVert
 --   "order": the order of G
 --   "facetGenerators": the permutations of the facet indices induced by the generators
 -- and also the data needed by automorphismMatrix and allAutomorphisms.
-latticePolytopeAutomorphisms = method()
-latticePolytopeAutomorphisms(List, List, List) := HashTable => (V, U, b) -> (
-    fcn := "latticePolytopeAutomorphisms";
+-- latticePolytopeSlackData(V, U, b, fcn): the data about the lattice polytope P (V, U, b as in
+-- latticePolytopeAutomorphisms) used by latticePolytopeAutomorphisms and latticePolytopeIsomorphism.
+-- Gives an error naming the function fcn if the input is not as expected.  Returns a HashTable with
+--   "d", "r", "s": the dimension, the numbers of vertices and of facets
+--   "S": the slack matrix (a list of r rows): S#i#k = <u_k, v_i> + b_k
+--   "facetVerts": the vertices on each facet;  "facetIndex": facet vertex set => facet index
+--   "inv": the vertex invariants: the slack row of each vertex, up to order (a Tally)
+--   "classOf": classOf#i = the vertices with the same invariant as v_i
+--   "pairInv": a function: pairInv(i, j) = the slack pairs (S#i#k, S#j#k), up to order (cached)
+--   "base": d+1 affinely independent vertices, chosen from small classes first
+--   "baseInverse": the inverse (over QQ) of the matrix of the base vertices, with an appended 1
+--   "homogenizedVertices": the (d+1) x r matrix of the vertices, with an appended 1
+--   "vertexIndex": vertex => index
+latticePolytopeSlackData = method()
+latticePolytopeSlackData(List, List, List, String) := HashTable => (V, U, b, fcn) -> (
     d := faceDataCheckPoints(V, fcn, "the vertices");
     r := #V;
     s := #U;
@@ -420,8 +432,29 @@ latticePolytopeAutomorphisms(List, List, List) := HashTable => (V, U, b) -> (
         if rank matrix append(Vh_base, Vh#i) > #base then base = append(base, i));
     if #base != d+1 then error(fcn, ": the vertices are not full dimensional");
     VhT := transpose matrix Vh; -- (d+1) x r
-    HbInv := inverse(VhT_base ** QQ);
-    vertexIndex := hashTable apply(r, i -> V#i => i);
+    hashTable {
+        "d" => d, "r" => r, "s" => s, "S" => S,
+        "facetVerts" => facetVerts, "facetIndex" => facetIndex,
+        "inv" => inv, "classOf" => classOf, "pairInv" => pairInv,
+        "base" => base, "baseInverse" => inverse(VhT_base ** QQ),
+        "homogenizedVertices" => VhT,
+        "vertexIndex" => hashTable apply(r, i -> V#i => i)
+        }
+    )
+
+latticePolytopeAutomorphisms = method()
+latticePolytopeAutomorphisms(List, List, List) := HashTable => (V, U, b) -> (
+    D := latticePolytopeSlackData(V, U, b, "latticePolytopeAutomorphisms");
+    d := D#"d";
+    r := D#"r";
+    facetVerts := D#"facetVerts";
+    facetIndex := D#"facetIndex";
+    classOf := D#"classOf";
+    pairInv := D#"pairInv";
+    base := D#"base";
+    VhT := D#"homogenizedVertices";
+    HbInv := D#"baseInverse";
+    vertexIndex := D#"vertexIndex";
     -- the vertex permutation of the affine map sending the base to imgs, or null
     mapOf := imgs -> (
         A := (VhT_imgs ** QQ) * HbInv;
@@ -510,4 +543,67 @@ allAutomorphisms HashTable := List => H -> (
     for i in reverse(0..#T-2) do
         E = flatten for t in T#i list for e in E list apply(e, y -> t#y); -- t after e
     E
+    )
+
+-- latticePolytopeIsomorphism((V, U, b), (V', U', b')): P (with vertices V and facets <u_k, x> >= -b_k)
+-- and P' (likewise), as in latticePolytopeAutomorphisms.  Returns a lattice isomorphism from P to
+-- P', i.e. an affine map x |-> M x + t with M in GL_d(ZZ), t in ZZ^d, mapping P onto P', or null if
+-- there is none.  The result is a HashTable with keys "permutation" (g, a list: v_i |-> v'_(g#i)),
+-- "matrix" (M, a d x d matrix over ZZ) and "translation" (t, a d x 1 matrix over ZZ).  All the
+-- isomorphisms are the compositions of this one with the automorphisms of P.
+-- Method: as for latticePolytopeAutomorphisms.  An isomorphism maps vertices to vertices with the
+-- same invariants (the slack row up to order), and is determined by the images of the base of P;
+-- images are assigned to the base vertices one at a time, keeping the slack pairs with the base
+-- vertices already assigned, and a complete assignment gives a rational affine map, which is kept
+-- if it is integral, with determinant +-1, and maps the vertices of P onto those of P'.
+latticePolytopeIsomorphism = method()
+latticePolytopeIsomorphism(Sequence, Sequence) := (P, P') -> (
+    fcn := "latticePolytopeIsomorphism";
+    if #P != 3 or #P' != 3 then error(fcn, ": expected two sequences (V, U, b)");
+    D := latticePolytopeSlackData(P#0, P#1, P#2, fcn);
+    D' := latticePolytopeSlackData(P'#0, P'#1, P'#2, fcn);
+    d := D#"d";
+    r := D#"r";
+    if d != D'#"d" or r != D'#"r" or D#"s" != D'#"s" or tally D#"inv" =!= tally D'#"inv" then return null;
+    base := D#"base";
+    HbInv := D#"baseInverse";
+    VhT := D#"homogenizedVertices";
+    VhT' := D'#"homogenizedVertices";
+    vertexIndex' := D'#"vertexIndex";
+    inv := D#"inv";
+    inv' := D'#"inv";
+    pairInv := D#"pairInv";
+    pairInv' := D'#"pairInv";
+    -- the vertices of P' with each invariant
+    byInv' := partition(i -> inv'#i, toList(0..r-1));
+    -- the map sending the base of P to imgs (vertices of P'), as {g, A}, or null
+    mapOf := imgs -> (
+        A := (VhT'_imgs ** QQ) * HbInv;
+        if any(flatten entries A, a -> denominator a != 1) then return null;
+        A = lift(A, ZZ);
+        if abs det A != 1 then return null; -- (A is block triangular: det A = det M)
+        img := entries transpose(A * VhT);
+        g := for p in img list (
+            q := drop(p, -1);
+            if vertexIndex'#?q then vertexIndex'#q else return null);
+        if #unique g != r then null else {g, A});
+    extend := imgs -> (
+        j := #imgs;
+        if j == d+1 then return mapOf imgs;
+        p := base#j;
+        for q in byInv'#(inv#p) do (
+            if member(q, imgs) then continue;
+            if not all(j, a -> pairInv(base#a, p) === pairInv'(imgs#a, q)) then continue;
+            gA := extend append(imgs, q);
+            if gA =!= null then return gA;
+            );
+        null);
+    gA := extend {};
+    if gA === null then return null;
+    (g, A) := toSequence gA;
+    hashTable {
+        "permutation" => g,
+        "matrix" => A^{0..d-1}_{0..d-1},
+        "translation" => A^{0..d-1}_{d}
+        }
     )

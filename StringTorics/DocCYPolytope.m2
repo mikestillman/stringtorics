@@ -71,6 +71,7 @@ doc ///
         	TO (polar, ReflexivePolytope),
                 TO (isWellDefined, ReflexivePolytope),
                 TO (label, ReflexivePolytope),
+                TO (isomorphism, ReflexivePolytope, ReflexivePolytope),
                 TO "PALPInterface::palpNormalForm"
     	    }@
     	Text
@@ -958,6 +959,70 @@ doc ///
   SeeAlso
     (automorphisms, ReflexivePolytope)
     automorphismsAsPermutations
+///
+
+doc ///
+  Key
+    (isomorphism, ReflexivePolytope, ReflexivePolytope)
+    (isIsomorphic, ReflexivePolytope, ReflexivePolytope)
+  Headline
+    a lattice isomorphism between two reflexive polytopes
+  Usage
+    M = isomorphism(Q, Q')
+    isIsomorphic(Q, Q')
+  Inputs
+    Q:ReflexivePolytope
+    Q':ReflexivePolytope
+  Outputs
+    M:Matrix
+      over @TO ZZ@, invertible over @TO ZZ@, with $M Q = Q'$; or @TO null@ if there is none.
+      {\tt isIsomorphic} returns a @TO Boolean@: whether there is one.
+  Description
+    Text
+      A lattice isomorphism from $Q$ to $Q'$ is a matrix $M \in GL(d, \mathbb{Z})$ mapping $Q$ onto
+      $Q'$ (there is no translation, as both contain the origin as their only interior lattice
+      point).  This function finds one, if it exists.  The vertex orders of {\tt Q} and {\tt Q'}
+      do not matter.
+    Text
+      Here {\tt Q'} is the image of {\tt Q} under a change of coordinates, with its vertices
+      listed in another order.
+    Example
+      tope = KSEntry "4 9  M:22 9 N:14 8 H:10,18 [-16] id:0
+             1   0   1   0   2   0  -2  -2  -2
+             0   1   0   0  -1   1   1  -1   1
+             0   0   2   0   1   1  -3  -1  -4
+             0   0   0   1   1   1  -1  -1  -2";
+      Q = reflexivePolytope tope;
+      g = matrix {{1, 2, 0, 0}, {0, 1, 0, 0}, {0, 3, 1, 0}, {1, 0, 0, 1}};
+      Q' = reflexivePolytope reverse entries transpose(g * transpose matrix vertices Q);
+      M = isomorphism(Q, Q')
+      assert(set entries transpose(M * transpose matrix vertices Q) === set vertices Q')
+      isIsomorphic(Q, Q')
+    Text
+      The isomorphisms from $Q$ to $Q'$ are the products $M A$, for $A$ in
+      @TO (automorphisms, ReflexivePolytope)@ applied to $Q$.
+    Example
+      isos = apply(automorphisms Q, A -> M * matrix A)
+      assert(#isos == automorphismGroupOrder Q)
+    Text
+      A reflexive polytope and its polar dual are usually not isomorphic.
+    Example
+      isomorphism(Q, polar Q) === null
+      isIsomorphic(Q, polar Q)
+    Text
+      To sort many polytopes into isomorphism classes, it is usually better to compare normal
+      forms (@TO "PALPInterface::palpNormalForm"@), as these can be computed once per polytope.
+    Text
+      The method compares the slack matrices $\langle w_k, v_i \rangle + 1$ of {\tt Q} and {\tt Q'}
+      (with $v_i$ the vertices and $w_k$ the polar vertices), and does not use the
+      {\tt Polyhedra} package.  The polar vertices are computed (and cached) if they are not
+      yet known.  The options of the general functions @TO isomorphism@ and @TO isIsomorphic@
+      are ignored.
+  SeeAlso
+    (automorphisms, ReflexivePolytope)
+    automorphismGroupGenerators
+    "PALPInterface::palpNormalForm"
+    "working with reflexive polytopes"
 ///
 
 doc ///

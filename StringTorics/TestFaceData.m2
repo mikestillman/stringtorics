@@ -266,12 +266,12 @@ TEST /// -- latticePolytopeAutomorphisms, and automorphisms of a ReflexivePolyto
           (M, t) := automorphismMatrix(H, g);
           abs det M == 1 and all(4, i -> flatten entries(M * transpose matrix {V#i} + t) == V#(g#i))))
   assert(#unique apply(allAutomorphisms H, g -> last automorphismMatrix(H, g)) == 4) -- 4 translations
-  -- Kreuzer-Skarke polytopes, h11 = 2: the same groups as the older code (isomorphisms, using
-  -- Polyhedra), and the same after reordering the vertices and the polar vertices
+  -- Kreuzer-Skarke polytopes, h11 = 2: the same groups as the older code (isomorphisms of a
+  -- Polyhedron, MyPolyhedra.m2), and the same after reordering the vertices and the polar vertices
   for tope in kreuzerSkarke 2 do (
       Q := reflexivePolytope tope;
       G := automorphisms Q;
-      assert(G === sort apply(isomorphisms(Q, Q), entries));
+      assert(G === sort apply(isomorphisms(polytope Q, polytope Q, annotatedFaces Q, annotatedFaces Q), entries));
       assert(automorphismGroupOrder Q == #G);
       Q2 := reflexivePolytope(reverse vertices Q, entries transpose matrix tope);
       assert(automorphisms Q2 === G);
@@ -309,6 +309,71 @@ TEST /// -- latticePolytopeAutomorphisms, and automorphisms of a ReflexivePolyto
   Q = reflexivePolytope (kreuzerSkarke 2)#1;
   assert(try (automorphisms(Q, Limit => 5); false) else true)
   assert(#automorphisms(Q, Limit => 6) == 6)
+///
+
+TEST /// -- latticePolytopeIsomorphism (FaceData.m2), and isomorphism, isIsomorphic of reflexive polytopes
+  debug StringTorics
+  -- Notation: for a reflexive polytope Q, latticePolytopeData Q = (vertices, polar vertices, all 1's).
+  -- imageOf(Q, g): the reflexive polytope g Q, for g in GL(4, ZZ), with its vertices listed in
+  -- reverse order (so the vertex orders of Q and g Q differ).  Its polar vertices get computed.
+  imageOf = (Q, g) -> reflexivePolytope reverse entries transpose(g * transpose matrix vertices Q);
+  -- maps(M, Q, Q'): does the matrix M map the vertices of Q onto those of Q'?
+  maps = (M, Q, Q') -> set entries transpose(M * transpose matrix vertices Q) === set vertices Q';
+  g = matrix {{1,2,0,0},{0,1,0,0},{0,3,1,0},{1,0,0,1}};
+  Qs = apply(kreuzerSkarke 2, reflexivePolytope); -- 36 pairwise non-isomorphic polytopes
+
+  -- 1. Each Q is isomorphic to g Q: an isomorphism is found, it is in GL(4, ZZ), has no
+  --    translation, and maps each vertex where its vertex permutation says.
+  --    (Qs#1 is a polytope whose vertices span a sublattice of index 3.)
+  for Q in Qs do (
+      Q' := imageOf(Q, g);
+      H := latticePolytopeIsomorphism(latticePolytopeData Q, latticePolytopeData Q');
+      assert(H =!= null);
+      M := H#"matrix";
+      assert(abs det M == 1 and H#"translation" == 0);
+      assert(entries transpose(M * transpose matrix vertices Q) == (vertices Q')_(H#"permutation"));
+      );
+
+  -- 2. Distinct Kreuzer-Skarke polytopes are not isomorphic.
+  for i from 0 to 14 do for j from i+1 to 14 do
+      assert(latticePolytopeIsomorphism(latticePolytopeData Qs#i, latticePolytopeData Qs#j) === null);
+
+  -- 3. A polytope without the origin inside, so the isomorphism has a translation: the unit
+  --    square [0,1]^2, given by its vertices and its facets <u, x> >= -b, and its image under
+  --    x |-> A x + t.  (Under that map the facet <u, x> >= -b becomes <u', x> >= -b' with
+  --    u' = (A^-1)^T u and b' = b - <u', t>.)
+  square = ({{0,0},{1,0},{0,1},{1,1}}, {{1,0},{0,1},{-1,0},{0,-1}}, {0,0,1,1});
+  affineImageOf = (P, A, t) -> (
+      (V, U, b) := P;
+      V' := apply(V, v -> flatten entries(A * transpose matrix {v} + t));
+      U' := apply(U, u -> flatten entries(transpose inverse(A ** QQ) * transpose matrix {u}));
+      U' = apply(U', u -> apply(u, a -> lift(a, ZZ)));
+      b' := apply(#U, k -> b#k - first flatten entries(matrix {U'#k} * t));
+      (V', U', b'));
+  A = matrix {{2,1},{1,1}};
+  t = matrix {{3},{-2}};
+  H = latticePolytopeIsomorphism(square, affineImageOf(square, A, t));
+  assert(H =!= null and abs det H#"matrix" == 1 and H#"translation" != 0)
+  -- the square and the rectangle [0,2] x [0,1] are not isomorphic
+  rectangle = ({{0,0},{2,0},{0,1},{2,1}}, {{1,0},{0,1},{-1,0},{0,-1}}, {0,0,2,1});
+  assert(latticePolytopeIsomorphism(square, rectangle) === null)
+
+  -- 4. isomorphism and isIsomorphic of reflexive polytopes
+  Q = Qs#5;
+  Q' = imageOf(Q, g);
+  M = isomorphism(Q, Q');
+  assert(instance(M, Matrix) and abs det M == 1 and maps(M, Q, Q'))
+  assert(isIsomorphic(Q, Q') and isIsomorphic(Q', Q))
+  -- all the isomorphisms Q -> Q' are M * A, for A in automorphisms Q
+  isos = apply(automorphisms Q, A -> M * matrix A);
+  assert(#unique isos == automorphismGroupOrder Q and all(isos, N -> maps(N, Q, Q')))
+  -- isomorphism(Q, Q) is an automorphism of Q
+  assert member(entries isomorphism(Q, Q), automorphisms Q)
+  -- Q' made from a Polyhedron (its polar vertices are not known yet)
+  assert isIsomorphic(Q, reflexivePolytope polytope Q')
+  -- not isomorphic
+  assert(isomorphism(Qs#0, Qs#1) === null and not isIsomorphic(Qs#0, Qs#1))
+  assert not isIsomorphic(Qs#0, polar Qs#0)
 ///
 
 TEST /// -- isWellDefined ReflexivePolytope, and isWellDefined(Q, CachedData)
