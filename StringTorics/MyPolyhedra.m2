@@ -108,7 +108,7 @@ cilpExactInterior := (A, x, tStar) -> (
     for s in scales do (
         w := apply(v, a -> round(s*a));
         if all(flatten entries(A * transpose matrix{w}), a -> a < 0) then (
-            g := gcd w;
+            g := abs gcd w;  -- abs: gcd {-3} is -3 in Macaulay2
             if debugLevel > 0 then
                 << "-- coneInteriorLatticePoint: scale " << s << " (bound " << B << ")" << endl;
             return apply(w, a -> a // g)
@@ -134,14 +134,14 @@ cilpExactCertificate := (A, y) -> (
         k := flatten entries K;
         if all(k, a -> a < 0) then k = - k;
         z := expand k;
-        if isCert z then (g := gcd z; return apply(z, a -> a // g))
+        if isCert z then (g := abs gcd z; return apply(z, a -> a // g))
         );
     -- (b) otherwise, rationalize y_S directly.
     ymin := min apply(S, i -> y#i);
     for d from 1 to 1000 do (
         zS := apply(S, i -> round(d * y#i / ymin));
         z := expand zS;
-        if isCert z then (g := gcd z; return apply(z, a -> a // g))
+        if isCert z then (g := abs gcd z; return apply(z, a -> a // g))
         );
     null)
 

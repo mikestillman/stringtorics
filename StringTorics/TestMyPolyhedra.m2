@@ -20,6 +20,11 @@ TEST /// -- coneInteriorLatticePoint: full dimensional cones, interior point is 
   A = matrix{{1/2,-1/3},{-1,0}};
   r = coneInteriorLatticePoint A;
   assert(r#0 === true and checkInterior(lift(6*A, ZZ), r#1));
+  -- one variable: the interior point is negative (gcd {-1} is -1, so dividing by it
+  -- must not flip the sign)
+  assert(coneInteriorLatticePoint matrix{{2}} === {true, {-1}})
+  assert(coneInteriorLatticePoint matrix{{2},{3}} === {true, {-1}})
+  assert(coneInteriorLatticePoint matrix{{-2}} === {true, {1}})
   -- no inequalities: the whole space
   assert(coneInteriorLatticePoint map(ZZ^0, ZZ^3, 0) === {true, {0,0,0}})
 ///
