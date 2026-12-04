@@ -417,4 +417,15 @@ TEST /// -- isWellDefined ReflexivePolytope, and isWellDefined(Q, CachedData)
   assert not isWellDefined(Q2, CachedData)
   -- only CachedData is accepted as the second argument
   assert try (isWellDefined(Q, Limit); false) else true
+  -- isReflexive: whether the convex hull of vertices Q is reflexive, with exactly these vertices
+  -- (no Polyhedra; the cache is not changed)
+  mk = V -> new ReflexivePolytope from {symbol cache => new CacheTable, "vertices" => V, "id" => 0};
+  Q3 = mk V;
+  assert(isReflexive Q3 and keys Q3.cache === {})
+  assert isReflexive reflexivePolytope polytope Q
+  assert isReflexive mk {{1,0},{0,1},{-1,-1}}
+  assert not isReflexive mk {{2,0},{0,2},{-2,-2}} -- not reflexive
+  assert not isReflexive mk {{1,0},{0,1},{1,1}} -- the origin is not inside
+  assert not isReflexive mk {{1,0},{0,1},{-1,-1},{0,0}} -- a point that is not a vertex
+  assert not isReflexive mk {{1,0,0},{0,1,0},{-1,-1,0}} -- not full dimensional
 ///

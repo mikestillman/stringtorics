@@ -600,9 +600,39 @@ reflexiveToSimplicialToricVarietyCleanDegrees Polyhedron := Sequence => opts -> 
 	)
     )
 
+  -- classMapFromGLSM(rayList, GLSM): the map from torus-invariant Weil divisors to the class
+  -- group, in the form normalToricVariety expects for WeilToClass (target: prune cokernel
+  -- matrix rayList, as NormalToricVarieties computes it), whose free part is GLSM.
+  -- GLSM: an r x n integer matrix whose rows are a ZZ-basis of the relations among the n rays.
+  -- If the class group is free, this is GLSM.  If it has torsion, the torsion rows are those of
+  -- NormalToricVarieties' own map, and the free rows are GLSM.  This is again an isomorphism:
+  -- the free rows of that map and GLSM are both onto ZZ^r with the same kernel (the
+  -- saturation of the lattice spanned by the coordinate rows of the rays), so they differ by
+  -- an element of GL_r(ZZ).
+  classMapFromGLSM = method()
+  classMapFromGLSM(List, Matrix) := Matrix => (rayList, GLSM) -> (
+      clX := prune cokernel matrix rayList;
+      P := presentation clX;
+      torsionRows := select(numrows P, i -> P^{i} != 0);
+      if #torsionRows == 0 then return GLSM;
+      if numrows P - #torsionRows != numrows GLSM then
+          error("classMapFromGLSM: expected a GLSM with ", numrows P - #torsionRows,
+              " rows (the rank of the class group)");
+      A0 := matrix (clX.cache.pruningMap)^(-1);
+      k := -1;
+      matrix for i from 0 to numrows P - 1 list (
+          if member(i, torsionRows) then first entries A0^{i}
+          else (k = k + 1; first entries GLSM^{k}))
+      )
+
+  -- normalToricVarietyFromGLSM(GLSM, maxCones): the rays are recovered as syz GLSM.  The GLSM
+  -- only records the free part of the class group, so the result always has a free class
+  -- group: if the toric variety the GLSM came from has torsion in its class group (its rays
+  -- do not span the lattice), this is a different toric variety.  When the rays are known,
+  -- use normalToricVariety(rays, maxCones, WeilToClass => classMapFromGLSM(rays, GLSM)).
   normalToricVarietyFromGLSM = method(Options=>options normalToricVariety)
   normalToricVarietyFromGLSM(Matrix, List) := opts -> (GLSM, maxCones) -> (
-      -- create rays from GLSM degrees (which will then be the output of 
+      -- create rays from GLSM degrees (which will then be the output of
       rays := entries syz GLSM;
       normalToricVariety(rays, maxCones, opts, WeilToClass => GLSM)
       )
@@ -752,55 +782,41 @@ exampleP111122'44 = () -> (value /// () -> (
      result/last -- get rid of the actual vertices, which should match columns of A
      )
 
--- This function finds all regular, simplicial fans with the given rays.
--- If Fine => true is given, then only triangulations that use all of the rays are considered.
--- Return value: a list of triangulations of the vector configuration.
-
--- TODO
---  1. note: we want to call allTriangulations once, but for some
---    reason, every now and then, it comes back with no triangulations.
---  2. Using Homogenize=>false, RegularOnly=>true, (maybe Fine=>true), sometimes givevs no triangulations.
---    So: we use ConnectedToRegular=>false, and check regularity at the end, if Regular is set to true.
+-- findAllSimplicialFans A: all simplicial fans (triangulations of the vector
+-- configuration given by the columns of A), as lists of maximal cones (lists of
+-- column indices).  Fine => true: only those using every column.  RegularOnly =>
+-- true: only the regular ones (for a complete fan: the projective ones).
+--
+-- TOPCOM enumerates all triangulations (ConnectedToRegular => false: the
+-- flip-graph search from a regular triangulation sometimes returned nothing on
+-- vector configurations).  Regularity is then tested with the engine LP
+-- (isRegularTriangulation, Strategy => Engine).  This replaces
+-- isProjective normalToricVariety, which was ~30 times slower and wrongly
+-- rejects some projective fans (an integer-span test in its last line).
+--
+-- In the past TOPCOM occasionally returned no triangulations at all; a valid
+-- configuration always has one, so we retry a few times, warning each time.
+-- (Not observed in Dec 2026 tests: 400 repeated calls, always the same answer.)
 findAllSimplicialFans = method(Options => {Fine => true, RegularOnly => true})
--- findAllSimplicialFans Matrix := List => opts -> (A) -> (
---     Ts := allTriangulations(A, Homogenize => false, RegularOnly => true, Fine => opts.Fine); -- TODO: bug? if Fine => true, get crash?
---     if #Ts === 0 or #Ts#0 == 0 then (
---         count := 0;
---         while count < 100 and (#Ts === 0 or #Ts#0 == 0) do (
---             Ts = allTriangulations(A, Homogenize => false, RegularOnly => true, Fine => opts.Fine);
---             count = count + 1;
---             );
---         --if #Ts == 0 then error "no triangulation could be found";
---         << "WARNING: TOPCOM failed to find triangulations, then found them after " << 
---         count << " attempt(s)" << endl;
---         );
---     Ts
---     )
-
 findAllSimplicialFans Matrix := List => opts -> (A) -> (
-    Arays := entries transpose A;
-    Ts := topcomAllTriangulations(A,
-             Homogenize => false,
-             RegularOnly => false,
-             ConnectedToRegular => false, -- setting to true gives no triangulations some times.
-             Fine => opts.Fine); -- TODO: bug? if Fine => true, get crash?
-    if #Ts === 0 or #Ts#0 == 0 then (
-        count := 0;
-        while count < 100 and (#Ts === 0 or #Ts#0 == 0) do (
-            Ts = topcomAllTriangulations(A,
-                    Homogenize => false,
-                    RegularOnly => false,
-                    ConnectedToRegular => false,
-                    Fine => opts.Fine);
-            count = count + 1;
-            );
-        --if #Ts == 0 then error "no triangulation could be found";
-        << "WARNING: TOPCOM failed to find triangulations, then found them after " << 
-           count << " attempt(s)" << endl;
+    callTopcom := () -> topcomAllTriangulations(A,
+        Homogenize => false,
+        RegularOnly => false,
+        ConnectedToRegular => false,
+        Fine => opts.Fine);
+    maxAttempts := 5;
+    Ts := callTopcom();
+    attempt := 1;
+    while (#Ts == 0 or #Ts#0 == 0) and attempt < maxAttempts do (
+        attempt = attempt + 1;
+        << "warning: findAllSimplicialFans: TOPCOM returned no triangulations; trying again (attempt "
+           << attempt << " of " << maxAttempts << ")" << endl;
+        Ts = callTopcom();
         );
-    elapsedTime if opts.RegularOnly then (
-        Ts = select(Ts, t -> isProjective normalToricVariety(Arays, t))
-        );
+    if #Ts == 0 or #Ts#0 == 0 then
+        error("findAllSimplicialFans: TOPCOM returned no triangulations in " | maxAttempts | " attempts");
+    if opts.RegularOnly then
+        Ts = select(Ts, T -> isRegularTriangulation(A, T, Strategy => Engine));
     Ts
     )
 

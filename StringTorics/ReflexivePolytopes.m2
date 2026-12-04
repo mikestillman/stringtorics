@@ -45,7 +45,15 @@ reflexivePolytope = method(Options => {
         ID => null
         })
 
-isReflexive ReflexivePolytope := Boolean => {} >> opts -> Q -> isReflexive polytope Q
+-- isReflexive Q: whether the convex hull of vertices Q is a reflexive polytope, whose vertices are
+-- exactly vertices Q.  The polar vertices are computed from vertices Q (any cached ones are not
+-- used), and checked exactly by reflexiveFaceLattice (FaceData.m2).  Computes no lattice points,
+-- does not use Polyhedra, and does not change Q.cache.
+isReflexive ReflexivePolytope := Boolean => {} >> opts -> Q -> (
+    V := vertices Q;
+    W := polarVerticesOrProblem V;
+    not instance(W, String) and not instance(reflexiveFaceLattice(V, W), String)
+    )
 
 
 -- `reflexivePolytope` Polyhedron: create a ReflexivePolytope object from a Polyhedra Polyhedron object

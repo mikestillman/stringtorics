@@ -1560,6 +1560,44 @@ doc ///
 
 doc ///
   Key
+    (isReflexive, ReflexivePolytope)
+  Headline
+    whether a reflexive polytope really is reflexive
+  Usage
+    isReflexive Q
+  Inputs
+    Q:ReflexivePolytope
+  Outputs
+    :Boolean
+      whether the convex hull of {\tt vertices Q} is a reflexive polytope, whose vertices are exactly {\tt vertices Q}
+  Description
+    Text
+      This checks that the convex hull of the vertices is full dimensional, contains the origin in
+      its interior, and that its polar dual is a lattice polytope; and that each element of
+      {\tt vertices Q} is a vertex.  The polar vertices are computed from {\tt vertices Q}
+      (ignoring any polar vertices stored in {\tt Q}), and the result is checked in exact
+      integer arithmetic.  No lattice points are computed, the @TO "Polyhedra::Polyhedra"@
+      package is not used, and the cache of {\tt Q} is not changed.
+    Example
+      Q = reflexivePolytope {{1, 0}, {0, 1}, {-1, -1}}
+      isReflexive Q
+    Text
+      The constructor taking both vertex lists only checks the shapes of its input, so it can make
+      an object which is not reflexive.
+    Example
+      Q1 = reflexivePolytope({{2, 0}, {0, 2}, {-2, -2}}, {{-1, -1}, {2, -1}, {-1, 2}});
+      isReflexive Q1
+    Text
+      @TO (isWellDefined, ReflexivePolytope)@ checks more: also the polar vertices stored in
+      {\tt Q} (if any), and the other input data.
+  SeeAlso
+    (isWellDefined, ReflexivePolytope)
+    reflexivePolytope
+    (reflexivePolytope, List, List)
+///
+
+doc ///
+  Key
     (isWellDefined, ReflexivePolytope)
     (isWellDefined, ReflexivePolytope, Symbol)
     CachedData
@@ -1616,5 +1654,6 @@ doc ///
     which can take some time when there are many of them.  Without it, no lattice points are computed.
   SeeAlso
     reflexivePolytope
+    (isReflexive, ReflexivePolytope)
     (dump, ReflexivePolytope)
 ///

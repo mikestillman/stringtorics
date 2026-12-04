@@ -567,6 +567,63 @@ TEST ///
   -- # vertices Q' === numColumns vertices P
   -- elapsedTime latticePoints P; -- 18 times slower than with Q', has same number 7256
 ///
+
+TEST /// -- test of: findAllSimplicialFans (fans with the rays of a reflexive polytope)
+  Q = reflexivePolytope KSEntry "4 12  M:69 12 N:8 7 H:3,57 [-108] id:7
+   1   0   0   0   3  -3   3  -3  -1  -3   3  -3
+   0   1   0   0   2   0   0  -2  -2  -3   0  -3
+   0   0   1   0  -6   3  -3   6   4   7  -6   3
+   0   0   0   1   2  -2   1  -3  -2  -3   4   1
+  ";
+  A = transpose matrix rays Q -- 7 rays in ZZ^4
+  -- all simplicial fans, regular or not; with Fine => false some rays may be unused
+  allFine = findAllSimplicialFans(A, RegularOnly => false);
+  allFans = findAllSimplicialFans(A, Fine => false, RegularOnly => false);
+  assert(#allFine == 12 and #allFans == 19)
+  assert all(allFine, T -> sort unique flatten T == toList(0 .. numcols A - 1))
+  assert isSubset(allFine/sort, allFans/sort)
+  -- the regular ones (default: RegularOnly => true)
+  regFine = findAllSimplicialFans A;
+  regFans = findAllSimplicialFans(A, Fine => false);
+  assert(#regFine == 10 and #regFans == 17)
+  -- cross-check with TOPCOM's regularity test (an independent implementation)
+  isReg = T -> topcomIsRegularTriangulation(A, T, Homogenize => false);
+  assert(sort(regFans/sort) == sort select(allFans/sort, isReg))
+  assert(sort(regFine/sort) == sort select(allFine/sort, isReg))
+  -- each regular fan is a complete, projective toric variety
+  assert all(regFine, T -> (X := normalToricVariety(rays Q, T); isWellDefined X and isComplete X))
+///
+
+TEST /// -- test of: normalToricVariety CalabiYauInToric when the class group has torsion
+  debug StringTorics -- for classMapFromGLSM
+  -- h11 = 3, id 0: the rays do not span the lattice, so the class group is ZZ/2 + ZZ^3
+  Q = reflexivePolytope KSEntry "4 5  M:53 5 N:9 5 H:3,43 [-80] id:0
+   1   0   2   4 -10
+   0   1   3   5  -9
+   0   0   4   0  -4
+   0   0   0   8  -8
+  ";
+  T = first findAllFRSTs Q;
+  X = calabiYau(Q, T);
+  V = ambient X; -- used to fail: the GLSM alone was passed as the class map
+  assert isWellDefined V
+  assert(prune classGroup V == cokernel matrix{{2},{0},{0},{0}})
+  -- the class map: kernel = span of the coordinate rows of the rays; free part = the GLSM
+  W = matrix fromWDivToCl V;
+  R = transpose matrix rays Q;
+  assert(image transpose R == image gens ker map(classGroup V, ZZ^(numcols R), W))
+  assert(W^{1,2,3} == transpose matrix degrees Q) -- row 0 is the torsion coordinate
+  assert(hh^(1,1) X == 3 and hh^(1,2) X == 43)
+  -- free class group: classMapFromGLSM is the GLSM itself
+  Q1 = reflexivePolytope KSEntry "4 5  M:48 5 N:8 5 H:3,45 [-84] id:1
+   1   0   2   4  -8
+   0   1   5   3  -9
+   0   0   6   0  -6
+   0   0   0   6  -6
+  ";
+  G1 = transpose matrix degrees Q1;
+  assert(classMapFromGLSM(rays Q1, G1) === G1)
+///
 end--
 
 ---------------------------------------------------------------------------

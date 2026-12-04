@@ -168,10 +168,10 @@ normalToricVariety CalabiYauInToric := opts -> X -> (
         Q := X#"polytopeData";
         T := X#"triangulation";
         GLSM := transpose matrix degrees Q;
-        normalToricVariety(rays Q, T, opts, WeilToClass => matrix GLSM)
+        -- the class map must include any torsion in the class group (see classMapFromGLSM)
+        normalToricVariety(rays Q, T, opts, WeilToClass => classMapFromGLSM(rays Q, GLSM))
         );
     X.cache.NormalToricVariety
-    -- TODO: this fails if the class group is torsion! (Fails: later it gives an inscrutable error...)
     )
 
 rays CalabiYauInToric :=  List => {} >> o -> X -> rays cyPolytope X
