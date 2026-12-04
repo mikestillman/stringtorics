@@ -57,22 +57,12 @@ isReflexive ReflexivePolytope := Boolean => {} >> opts -> Q ->
     not instance(reflexiveFaceLattice(vertices Q, facetNormals Q), String)
 
 
--- `reflexivePolytope` Polyhedron: create a ReflexivePolytope object from a Polyhedra Polyhedron object
+-- `reflexivePolytope` Polyhedron: the reflexive polytope P2 (a Polyhedra Polyhedron), made by the
+-- List constructor from vertexList P2, so the vertices and facet normals are in the same order as
+-- for reflexivePolytope(vertexList P2).  P2 is kept in the cache as "N polytope".
 reflexivePolytope Polyhedron := ReflexivePolytope => opts -> P2 -> (
-    if not isReflexive P2 then error "expected a reflexive polytope";
-    verts := vertexList P2;
-    W := polarVerticesOfReflexive verts;
-    -- (LP, LPdim) := latticePointsAndDimensions P2;
-    -- verts := for i from 0 to #LP - 1 list if LPdim#i === 0 then LP_i else continue;
-    Q := new ReflexivePolytope from {
-        symbol cache => new CacheTable,
-        "vertices" => verts,
-        "facetNormals" => W,
-        "id" => if opts.ID === null then 0 else opts.ID
-        };
+    Q := reflexivePolytope(vertexList P2, opts);
     Q.cache#"N polytope" = P2;
-    -- Q.cache#"latticePoints" = LP;
-    -- Q.cache#"faceDimensions" = LPdim;
     Q
     )
 

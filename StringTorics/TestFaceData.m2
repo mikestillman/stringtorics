@@ -223,8 +223,17 @@ TEST /// -- ReflexivePolytope constructors: (V, W), polar, and facetNormals in d
   assert(vertices polar Q === W0 and facetNormals polar Q === V0)
   -- the same as polar using Polyhedra (sorted vertices); also for Q made from a Polyhedron
   assert(vertices polar Q === vertexList polar polytope Q)
-  Q3 = reflexivePolytope polytope Q;
+  -- from a Polyhedron: the same as from its vertex list, with the Polyhedron kept in the cache.
+  -- A Polyhedron has no label, so the id is 0 unless ID is given.
+  PQ = polytope Q;
+  Q3 = reflexivePolytope PQ;
+  assert(vertices Q3 === V0 and facetNormals Q3 === W0 and Q3.cache#"N polytope" === PQ)
   assert(vertices polar Q3 === W0)
+  Q5 = reflexivePolytope(V0, W0, ID => 5);
+  assert(reflexivePolytope(polytope Q5, ID => 5) === Q5)
+  assert(label reflexivePolytope polytope Q5 === 0)
+  -- a lattice polygon with a facet at height 2 is not reflexive
+  assert try (reflexivePolytope convexHull transpose matrix {{-1,-1},{3,-1},{-1,3}}; false) else true
   -- face data of the polar: the duality of annotated faces
   d = dim Q;
   assert(tally apply(select(annotatedFaces Q, a -> a#0 < d), a -> {d-1-a#0, a#4, a#3})

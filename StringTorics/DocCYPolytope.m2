@@ -315,13 +315,14 @@ doc ///
       vertices Q4
       assert((hh^(1,1) Q4, hh^(1,2) Q4) == (1, 101))
     Text
-      A reflexive @TO "Polyhedra::Polyhedron"@ can also be given.  Then the vertices of
-      {\tt Q} are in the order of {\tt vertexList P}.  This is the only constructor that uses
-      the {\tt Polyhedra} package.
+      A reflexive @TO "Polyhedra::Polyhedron"@ can also be given.  The result is the same as
+      from its list of vertices (in particular the vertices are sorted in the same way), except
+      that {\tt P} is kept in the cache, to be used by functions that need the {\tt Polyhedra}
+      package.  A Polyhedron carries no label, so give {\tt ID} to keep one.
     Example
       P = convexHull transpose matrix pts;
       Q3 = reflexivePolytope P;
-      assert(sort vertices Q3 === vertices Q)
+      assert(vertices Q3 === vertices Q)
     Text
       To choose the orders of the vertices and of the polar vertices, use
       @TO (reflexivePolytope, List, List)@.  To recreate a reflexive polytope written by
@@ -1529,8 +1530,8 @@ doc ///
       notSq9 = matrix {{-1, -1, 1, 1, -1, 0, 0, 2, 0},
                     {-1, 1, -1, 1, 0, -1, 1, 0, 0}}
       topcomIsTriangulation(notSq9, starT)
-      debug Triangulations
-      isTriangulation(notSq9, starT)
+      isWellDefined triangulation(sq9, starT)
+      isWellDefined triangulation(notSq9, starT)
     Text
       All regular triangulations fit into a polytope, whose vertices are the
       GKZ volume vectors (for each lattice point, consider the sum of the volumes
