@@ -30,6 +30,19 @@ newPackage(
             }
         )
 
+-- This branch (stringtorics-26.12) uses Triangulations 0.7 or later: the development version
+-- (an M2 worktree; a PR to M2 is planned), not the one in M2 1.26.11 (0.6).
+-- To use it before it is in an M2 release: installPackage("Triangulations", FileName => ...).
+-- Branch main works with the released Triangulations.
+needsTriangulationsVersion := "0.7"
+if (
+    v := apply(separate("\\.", (options Triangulations).Version), value);
+    w := apply(separate("\\.", needsTriangulationsVersion), value);
+    (v ? w) === symbol <
+    ) then error("StringTorics: needs Triangulations version ", needsTriangulationsVersion,
+    " or later, but version ", (options Triangulations).Version, " is loaded, from ",
+    Triangulations#"source file", ".  Install the development version, or use the main branch of StringTorics")
+
 export {
     -- Types defined here
     "ReflexivePolytope",
