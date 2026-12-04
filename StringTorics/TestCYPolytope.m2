@@ -543,11 +543,11 @@ TEST ///
   V = palpNVertices ws
   Q = reflexivePolytope(V, ID => 0)
   assert(dim Q === 6)
-  assert isWellDefined Q -- this computes the polar vertices, but does not cache them
+  assert isWellDefined Q
   Q' = polar Q -- TODO: ability to name it?
-  assert isWellDefined Q' -- this checks the polar vertices too
-  assert(Q'.cache#"polarVertices" === vertices Q)
-  assert(Q.cache#"polarVertices" === vertices Q')
+  assert isWellDefined Q'
+  assert(Q'#"facetNormals" === vertices Q)
+  assert(Q#"facetNormals" === vertices Q')
   assert(faceDimensions Q === splice{10:0, 3:1, 6})
   assert(#vertices Q === 10)
   assert(# latticePoints Q == 14)

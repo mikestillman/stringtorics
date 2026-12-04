@@ -10,13 +10,19 @@ describe ReflexivePolytope := X -> Describe (expression ReflexivePolytope) (
 net ReflexivePolytope := X -> net expression X
 
 -- A ReflexivePolytope Q has the keys "vertices" (the vertices of Q, in the order used for
--- vertex indices) and "id"; everything else is computed on demand and stored in Q.cache.
+-- vertex indices), "facetNormals" (the primitive inward facet normals u_k of Q, in the order
+-- used for facet indices: Q = {x | <u_k, x> >= -1 for all k}, so these are the vertices of the
+-- polar of Q), and "id"; everything else is computed on demand and stored in Q.cache.
+-- (For a canonical, not necessarily reflexive, polytope the facet heights b_k in
+-- <u_k, x> >= -b_k would be determined by the vertices and the facet normals, so would go in
+-- the cache.  For a ReflexivePolytope they are all 1.)
 -- latticePoints Q: first the vertices, then the other lattice points, sorted by the dimension
 -- of their minimal face, then lexicographically (so the origin comes last); see computeFaceData.
 
 -- The fields written by dump and read by reflexivePolytope String (all are required)
 ReflexivePolytopeFields = {
     "vertices" => {value, toString, List},
+    "facetNormals" => {value, toString, List},
     "id" => {value, toString, ZZ}
     }
 
@@ -26,7 +32,6 @@ ReflexivePolytopeCache = {
     "latticePoints" => {value, toString, List},
     "faceDimensions" => {value, toString, List},
     "minimalFaces" => {value, toString, List},
-    "polarVertices" => {value, toString, List},
     "favorable" => {value, toString, Boolean},
     "h11" => {value, toString, ZZ},
     "h21" => {value, toString, ZZ},
@@ -45,26 +50,24 @@ reflexivePolytope = method(Options => {
         ID => null
         })
 
--- isReflexive Q: whether the convex hull of vertices Q is a reflexive polytope, whose vertices are
--- exactly vertices Q.  The polar vertices are computed from vertices Q (any cached ones are not
--- used), and checked exactly by reflexiveFaceLattice (FaceData.m2).  Computes no lattice points,
--- does not use Polyhedra, and does not change Q.cache.
-isReflexive ReflexivePolytope := Boolean => {} >> opts -> Q -> (
-    V := vertices Q;
-    W := polarVerticesOrProblem V;
-    not instance(W, String) and not instance(reflexiveFaceLattice(V, W), String)
-    )
+-- isReflexive Q: whether vertices Q and facetNormals Q are the vertices and the facet normals of
+-- a reflexive polytope, every facet having height 1: checked exactly by reflexiveFaceLattice
+-- (FaceData.m2).  Computes no lattice points, does not use Polyhedra, and does not change Q.cache.
+isReflexive ReflexivePolytope := Boolean => {} >> opts -> Q ->
+    not instance(reflexiveFaceLattice(vertices Q, facetNormals Q), String)
 
 
 -- `reflexivePolytope` Polyhedron: create a ReflexivePolytope object from a Polyhedra Polyhedron object
 reflexivePolytope Polyhedron := ReflexivePolytope => opts -> P2 -> (
     if not isReflexive P2 then error "expected a reflexive polytope";
     verts := vertexList P2;
+    W := polarVerticesOfReflexive verts;
     -- (LP, LPdim) := latticePointsAndDimensions P2;
     -- verts := for i from 0 to #LP - 1 list if LPdim#i === 0 then LP_i else continue;
     Q := new ReflexivePolytope from {
         symbol cache => new CacheTable,
         "vertices" => verts,
+        "facetNormals" => W,
         "id" => if opts.ID === null then 0 else opts.ID
         };
     Q.cache#"N polytope" = P2;
@@ -119,18 +122,17 @@ reflexivePolytope String := ReflexivePolytope => opts -> str -> (
     Q1
     )
 
--- newReflexivePolytope(V, W, id): the ReflexivePolytope with vertices V (in this order), and
--- with polar vertices W (stored in the cache, and used by computeFaceData, which checks them).
--- id: an integer, or null (meaning 0).
+-- newReflexivePolytope(V, W, id): the ReflexivePolytope with vertices V and facet normals W
+-- (the vertices of the polar), each in this order.  Not checked here (computeFaceData and
+-- isWellDefined check them).  id: an integer, or null (meaning 0).
 newReflexivePolytope = method()
 newReflexivePolytope(List, List, Thing) := ReflexivePolytope => (V, W, id) -> (
     Q := new ReflexivePolytope from {
         symbol cache => new CacheTable,
         "vertices" => V,
+        "facetNormals" => W,
         "id" => if id === null then 0 else id
-        };
-    Q.cache#"polarVertices" = W;
-    Q
+        }
     )
 
 -- `reflexivePolytope` List: the convex hull of a list of lattice points (lists of integers), which
@@ -181,21 +183,22 @@ reflexivePolytope KSEntry := ReflexivePolytope => opts -> tope -> (
     )
 
 vertices ReflexivePolytope := Q -> Q#"vertices"
+-- facetNormals Q: the primitive inward facet normals of Q, i.e. the vertices of the polar of Q
+facetNormals = method()
+facetNormals ReflexivePolytope := List => Q -> Q#"facetNormals"
 
 -- computeFaceData Q: computes the face data of Q with reflexiveFaceData (FaceData.m2), and
 -- stores it in Q.cache, under the keys "latticePoints", "faceDimensions", "annotatedFaces",
--- "polarVertices", "minimalFaces".  Uses Q.cache#"polarVertices" if it is present.
+-- "minimalFaces".
 -- Some of these keys may already be set, e.g. when Q was read from a database string; these
 -- values are kept, after checking that they agree with the newly computed ones.
 -- The lattice points are: first the vertices (in the order vertices Q), then the others,
 -- sorted by the dimension of their minimal face, then lexicographically.
-faceDataKeys = {"latticePoints", "faceDimensions", "annotatedFaces", "polarVertices", "minimalFaces"}
+faceDataKeys = {"latticePoints", "faceDimensions", "annotatedFaces", "minimalFaces"}
 computeFaceData = method()
 computeFaceData ReflexivePolytope := Q -> (
     if all(faceDataKeys, k -> Q.cache#?k) then return;
-    H := if Q.cache#?"polarVertices"
-         then reflexiveFaceData(vertices Q, Q.cache#"polarVertices")
-         else reflexiveFaceData vertices Q;
+    H := reflexiveFaceData(vertices Q, facetNormals Q);
     for k in faceDataKeys do (
         if not Q.cache#?k then Q.cache#k = H#k
         else if Q.cache#k =!= H#k then
@@ -204,22 +207,20 @@ computeFaceData ReflexivePolytope := Q -> (
     )
 
 -- reflexivePolytopeProblem(Q, checkCache): null if Q is well defined, otherwise a String
--- saying what is wrong.  Checks the input data of Q: Q has exactly the keys "vertices", "id"
--- (and cache), the id is an integer, and the vertices (and the polar vertices, if they are in
--- Q.cache) are those of a reflexive polytope and its polar: reflexiveFaceLattice(V, W) checks
--- this exactly, without computing lattice points (see "Checks" in FaceData.m2).  If checkCache
+-- saying what is wrong.  Checks the input data of Q: Q has exactly the keys "vertices",
+-- "facetNormals", "id" (and cache), the id is an integer, and the vertices and the facet normals
+-- are those of a reflexive polytope (the facet normals being the vertices of its polar):
+-- reflexiveFaceLattice(V, W) checks this exactly, without computing lattice points (see
+-- "Checks" in FaceData.m2).  If checkCache
 -- is true, also computes the face data, and compares it with the face data in Q.cache.
 -- Q.cache is not changed.
 reflexivePolytopeProblem = method()
 reflexivePolytopeProblem(ReflexivePolytope, Boolean) := (Q, checkCache) -> (
-    if set keys Q =!= set {symbol cache, "vertices", "id"} then
-        return "expected exactly the keys cache, \"vertices\", \"id\"";
+    if set keys Q =!= set {symbol cache, "vertices", "facetNormals", "id"} then
+        return "expected exactly the keys cache, \"vertices\", \"facetNormals\", \"id\"";
     if not instance(Q.cache, CacheTable) then return "expected Q.cache to be a CacheTable";
     if not instance(Q#"id", ZZ) then return "expected the id to be an integer";
-    V := Q#"vertices";
-    W := if Q.cache#?"polarVertices" then Q.cache#"polarVertices" else polarVerticesOrProblem V;
-    if instance(W, String) then return W;
-    L := reflexiveFaceLattice(V, W);
+    L := reflexiveFaceLattice(Q#"vertices", Q#"facetNormals");
     if instance(L, String) then return L;
     if checkCache then (
         H := reflexiveFaceData L;
@@ -300,12 +301,9 @@ polytope(ReflexivePolytope, String) := Polyhedron => (Q, which) -> (
     )
 polytope ReflexivePolytope := Polyhedron => cyData -> polytope(cyData, "N")
 
--- polar Q: the vertices of polar Q are the polar vertices of Q, in the same order, and vice versa.
--- (If Q was made from a Polyhedron, its polar vertices are computed here, and sorted.)
+-- polar Q: the vertices of polar Q are the facet normals of Q, in the same order, and vice versa.
 -- The id of polar Q is 0.
-polar ReflexivePolytope := ReflexivePolytope => Q -> (
-    newReflexivePolytope(Q.cache#"polarVertices" ??= polarVerticesOfReflexive vertices Q, vertices Q, null)
-    )
+polar ReflexivePolytope := ReflexivePolytope => Q -> newReflexivePolytope(facetNormals Q, vertices Q, null)
 
 annotatedFaces ReflexivePolytope := Q -> (
     if not Q.cache#?"annotatedFaces" then computeFaceData Q;
@@ -481,11 +479,10 @@ hh(Sequence, ReflexivePolytope) := (pq, Q) -> (
 -- Isomorphisms and automorphisms --
 ------------------------------------
 -- latticePolytopeData Q: the sequence (V, U, b) describing Q, as used by latticePolytopeAutomorphisms
--- and latticePolytopeIsomorphism (FaceData.m2): the vertices, the polar vertices, and all b_k = 1.
--- Computes the polar vertices (and caches them in Q) if needed.
+-- and latticePolytopeIsomorphism (FaceData.m2): the vertices, the facet normals, and all b_k = 1.
 latticePolytopeData = method()
 latticePolytopeData ReflexivePolytope := Sequence => Q -> (
-    W := Q.cache#"polarVertices" ??= polarVerticesOfReflexive vertices Q;
+    W := facetNormals Q;
     (vertices Q, W, toList(#W : 1))
     )
 

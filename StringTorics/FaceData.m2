@@ -35,9 +35,9 @@
 -- Design goals and plans (Mike, 2026-11-29):
 --   * This file is to hold all of this code, and is NOT to use the Polyhedra package.
 --   * The results will be copied from the returned HashTable into the cache of a
---     ReflexivePolytope.  The keys "latticePoints", "faceDimensions", "annotatedFaces" are
---     the keys already used in Q.cache; the others ("vertices", "polarVertices",
---     "minimalFaces") are new.
+--     ReflexivePolytope: "latticePoints", "faceDimensions", "annotatedFaces", "minimalFaces".
+--     ("vertices" and "polarVertices" are the input; a ReflexivePolytope stores them as
+--     "vertices" and "facetNormals".)
 --   * Polar vertices (done): for a reflexive P with vertices v_i, the vertices of P* are w/c
 --     for the extreme rays (w, c) of the cone {y | <y, (v_i, 1)> >= 0 for all i}, computed by
 --     rawFourierMotzkin (libnormaliz); P is reflexive iff c > 0 and c divides w for every ray.

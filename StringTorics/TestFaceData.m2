@@ -49,7 +49,7 @@ TEST /// -- reflexiveFaceData agrees with the older Polyhedra code, and with lat
       assert(H#"latticePoints" === latticePoints Q);
       assert(H#"faceDimensions" === faceDimensions Q);
       assert(H#"annotatedFaces" === annotatedFaces Q);
-      assert(H#"polarVertices" === Q.cache#"polarVertices");
+      assert(H#"polarVertices" === Q#"facetNormals");
       -- each lattice point lies in the relative interior of its minimal face
       A := hashTable apply(H#"annotatedFaces", a -> a#1 => a);
       assert all(#H#"latticePoints", j -> (a := A#(H#"minimalFaces"#j); a#0 == H#"faceDimensions"#j and member(j, a#2)));
@@ -187,7 +187,7 @@ TEST /// -- reflexiveFaceData in dimensions 5 to 8, on polytopes of weight syste
   checkDual(H, H')
 ///
 
-TEST /// -- ReflexivePolytope constructors: (V, W), polar, and polarVertices in dump
+TEST /// -- ReflexivePolytope constructors: (V, W), polar, and facetNormals in dump
   debug StringTorics
   tope = KSEntry "4 9  M:22 9 N:14 8 H:10,18 [-16] id:0
          1   0   1   0   2   0  -2  -2  -2
@@ -196,29 +196,31 @@ TEST /// -- ReflexivePolytope constructors: (V, W), polar, and polarVertices in 
          0   0   0   1   1   1  -1  -1  -2";
   Q = reflexivePolytope tope;
   V0 = vertices Q;
-  W0 = Q.cache#"polarVertices";
+  W0 = facetNormals Q;
   assert(W0 === sort entries transpose matrix tope)
-  -- polarVertices is written by dump, and read back
+  -- facetNormals is written by dump, and is required when reading it back
   str = dump Q;
-  assert match("polarVertices", str)
+  assert match("facetNormals", str)
   Q1 = reflexivePolytope str;
-  assert(Q1.cache#"polarVertices" === W0)
+  assert(facetNormals Q1 === W0 and Q1 === Q)
+  assert try (reflexivePolytope replace("  facetNormals:[^\n]*\n", "", str); false) else true
   assert(annotatedFaces Q1 === annotatedFaces Q)
   -- given both vertex lists, in orders chosen by the user (here: the Kreuzer-Skarke order for W)
   V = V0_{5, 2, 7, 0, 1, 6, 3, 4};
   W = entries transpose matrix tope;
   Q2 = reflexivePolytope(V, W, ID => 17);
-  assert(vertices Q2 === V and Q2.cache#"polarVertices" === W and Q2#"id" === 17)
+  assert(vertices Q2 === V and facetNormals Q2 === W and Q2#"id" === 17)
   assert(take(latticePoints Q2, #V) === V) -- the vertices come first, in the given order
   assert(set latticePoints Q2 === set latticePoints Q)
-  assert(Q2.cache#"polarVertices" === W) -- computeFaceData keeps the given order
+  assert(facetNormals Q2 === W) -- computeFaceData keeps the given order
   assert(reflexivePolytope(transpose matrix V, transpose matrix W) === new ReflexivePolytope from {
-          symbol cache => new CacheTable, "vertices" => V, "id" => 0})
+          symbol cache => new CacheTable, "vertices" => V, "facetNormals" => W, "id" => 0})
+  assert(Q2 =!= reflexivePolytope(V, W0, ID => 17)) -- the order of the facet normals is part of Q
   -- the polar swaps the two lists, keeping their orders
   P = polar Q2;
-  assert(vertices P === W and P.cache#"polarVertices" === V)
+  assert(vertices P === W and facetNormals P === V)
   assert(vertices polar P === V)
-  assert(vertices polar Q === W0 and (polar Q).cache#"polarVertices" === V0)
+  assert(vertices polar Q === W0 and facetNormals polar Q === V0)
   -- the same as polar using Polyhedra (sorted vertices); also for Q made from a Polyhedron
   assert(vertices polar Q === vertexList polar polytope Q)
   Q3 = reflexivePolytope polytope Q;
@@ -388,9 +390,8 @@ TEST /// -- isWellDefined ReflexivePolytope, and isWellDefined(Q, CachedData)
   W = entries transpose matrix tope; -- the polar vertices
   assert isWellDefined Q
   assert isWellDefined(Q, CachedData)
-  assert(keys Q.cache === {"polarVertices"}) -- the checks leave the cache alone
-  -- also without known polar vertices, and with the vertices and polar vertices in other orders
-  assert isWellDefined new ReflexivePolytope from {symbol cache => new CacheTable, "vertices" => V, "id" => 3}
+  assert(keys Q.cache === {}) -- the checks leave the cache alone
+  -- the vertices and the facet normals may be in any order
   assert isWellDefined reflexivePolytope(reverse V, W)
   assert isWellDefined polar Q
   assert isWellDefined reflexivePolytope polytope Q
@@ -399,7 +400,8 @@ TEST /// -- isWellDefined ReflexivePolytope, and isWellDefined(Q, CachedData)
   assert not isWellDefined reflexivePolytope(V, append(drop(W, 1), 2 * W#0)) -- a wrong polar vertex
   assert not isWellDefined reflexivePolytope(append(drop(V, 1), 2 * V#0), W) -- a wrong vertex
   assert not isWellDefined reflexivePolytope(V, ID => "a")
-  assert not isWellDefined new ReflexivePolytope from {symbol cache => new CacheTable, "vertices" => V, "id" => 0, "h11" => 2}
+  assert not isWellDefined new ReflexivePolytope from {symbol cache => new CacheTable, "vertices" => V, "id" => 0} -- no facet normals
+  assert not isWellDefined new ReflexivePolytope from {symbol cache => new CacheTable, "vertices" => V, "facetNormals" => W, "id" => 0, "h11" => 2}
   -- a non-vertex point among the vertices: the polygon with vertices (1,0), (0,1), (-1,-1)
   assert isWellDefined reflexivePolytope({{1,0},{0,1},{-1,-1}}, {{-1,-1},{2,-1},{-1,2}})
   assert not isWellDefined reflexivePolytope({{1,0},{0,1},{-1,-1},{0,0}}, {{-1,-1},{2,-1},{-1,2}})
@@ -417,15 +419,18 @@ TEST /// -- isWellDefined ReflexivePolytope, and isWellDefined(Q, CachedData)
   assert not isWellDefined(Q2, CachedData)
   -- only CachedData is accepted as the second argument
   assert try (isWellDefined(Q, Limit); false) else true
-  -- isReflexive: whether the convex hull of vertices Q is reflexive, with exactly these vertices
-  -- (no Polyhedra; the cache is not changed)
-  mk = V -> new ReflexivePolytope from {symbol cache => new CacheTable, "vertices" => V, "id" => 0};
-  Q3 = mk V;
+  -- isReflexive: whether vertices Q and facetNormals Q are the vertices and facet normals of a
+  -- reflexive polytope, all facets having height 1 (no Polyhedra; the cache is not changed)
+  -- mk(V, W): the object with vertices V and facet normals W, without any checks
+  mk = (V, W) -> new ReflexivePolytope from {symbol cache => new CacheTable, "vertices" => V, "facetNormals" => W, "id" => 0};
+  Q3 = mk(V, W);
   assert(isReflexive Q3 and keys Q3.cache === {})
   assert isReflexive reflexivePolytope polytope Q
-  assert isReflexive mk {{1,0},{0,1},{-1,-1}}
-  assert not isReflexive mk {{2,0},{0,2},{-2,-2}} -- not reflexive
-  assert not isReflexive mk {{1,0},{0,1},{1,1}} -- the origin is not inside
-  assert not isReflexive mk {{1,0},{0,1},{-1,-1},{0,0}} -- a point that is not a vertex
-  assert not isReflexive mk {{1,0,0},{0,1,0},{-1,-1,0}} -- not full dimensional
+  T = {{-1,-1},{2,-1},{-1,2}}; -- the facet normals of the triangle (1,0), (0,1), (-1,-1)
+  assert isReflexive mk({{1,0},{0,1},{-1,-1}}, T)
+  assert not isReflexive mk({{2,0},{0,2},{-2,-2}}, T) -- the right normals, but all heights are 2
+  assert not isReflexive mk({{1,0},{0,1},{-1,-1}}, drop(T, 1)) -- a facet normal is missing
+  assert not isReflexive mk({{1,0},{0,1},{1,1}}, T) -- the origin is not inside
+  assert not isReflexive mk({{1,0},{0,1},{-1,-1},{0,0}}, T) -- a point that is not a vertex
+  assert not isReflexive mk({{1,0,0},{0,1,0},{-1,-1,0}}, {{-1,-1,0},{2,-1,0},{-1,2,0}}) -- not full dimensional
 ///
