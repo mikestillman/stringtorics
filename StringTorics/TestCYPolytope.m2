@@ -624,6 +624,37 @@ TEST /// -- test of: normalToricVariety CalabiYauInToric when the class group ha
   G1 = transpose matrix degrees Q1;
   assert(classMapFromGLSM(rays Q1, G1) === G1)
 ///
+TEST /// -- test of: raysMatrix, allPointsMatrix, triangulation CalabiYauInToric
+  debug StringTorics -- for raysMatrix, allPointsMatrix
+  -- h11 = 3: 7 rays, and one lattice point interior to a facet
+  Q = reflexivePolytope {{-1, -1, 1, 1}, {-1, -1, 1, 2}, {-1, -1, 3, 1}, {-1, 7, -5, -4}, {1, -1, 0, 0}};
+  A = raysMatrix Q;
+  B = allPointsMatrix Q;
+  assert(A === raysMatrix Q and B === allPointsMatrix Q) -- made once
+  assert(A == transpose matrix rays Q)
+  assert(B == transpose matrix rays(Q, InteriorFacets => true))
+  assert(numcols A == 7 and numcols B == 8)
+  assert(B_{0..6} == A) -- the rays come first: cone lists mean the same on both
+  -- triangulation X: the fan of X, on raysMatrix Q (used to fail)
+  T = findOneFRST Q;
+  X = calabiYau(Q, T);
+  TX = triangulation X;
+  assert(matrix TX === A and max TX == max X and max X == T)
+  assert(TX === triangulation X) -- cached
+  assert isWellDefined TX
+  assert refinesFaceFan TX
+  -- the same fan on all points: not fine there (the facet point is unused), same answers
+  TB = triangulation(B, max X);
+  assert(isWellDefined TB and refinesFaceFan TB and isRegularTriangulation TB and not isFine TB)
+  -- no points interior to facets: the two matrices are the same object
+  Q1 = reflexivePolytope KSEntry "4 5  M:48 5 N:8 5 H:3,45 [-84] id:1
+   1   0   2   4  -8
+   0   1   5   3  -9
+   0   0   6   0  -6
+   0   0   0   6  -6
+  ";
+  assert(allPointsMatrix Q1 === raysMatrix Q1)
+///
 end--
 
 ---------------------------------------------------------------------------

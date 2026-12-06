@@ -572,13 +572,29 @@ automorphismsAsPermutations ReflexivePolytope := {Limit => automorphismLimitDefa
 -- Both point configurations --
 -- and vector configurations --
 -------------------------------
--- raysMatrix Q: the matrix whose columns are rays Q, made once and kept in Q.cache, so that all
--- Triangulation objects for Q share it (Triangulations stores per-matrix data, e.g. the facets
--- of conv(A) used by refinesFaceFan, with the matrix).
+-- The two matrices for triangulations of Q.  Each is made once and kept in Q.cache, so that all
+-- Triangulation objects on it share it (Triangulations stores per-matrix data, e.g. circuits and
+-- the facets of conv(A) used by refinesFaceFan, with the matrix).  In both, column i is the i-th
+-- nonzero lattice point of Q (Q's order: by face dimension, the origin last), so a list of cones
+-- means the same on either matrix.
+-- raysMatrix Q: the columns are rays Q (no points interior to facets): Batyrev triangulations
+--   (fans refining the face fan: FRSTs).
+-- allPointsMatrix Q: the columns are all nonzero lattice points: fans not refining the face fan.
+--   The same Matrix object as raysMatrix Q when Q has no points interior to facets.
 raysMatrix = method()
 raysMatrix ReflexivePolytope := Matrix => Q -> (
     if not Q.cache#?"raysMatrix" then Q.cache#"raysMatrix" = transpose matrix rays Q;
     Q.cache#"raysMatrix"
+    )
+
+allPointsMatrix = method()
+allPointsMatrix ReflexivePolytope := Matrix => Q -> (
+    if not Q.cache#?"allPointsMatrix" then Q.cache#"allPointsMatrix" = (
+        A := raysMatrix Q;
+        P := rays(Q, InteriorFacets => true);
+        if #P == numColumns A then A else transpose matrix P
+        );
+    Q.cache#"allPointsMatrix"
     )
 
 computeFRVTs = method()

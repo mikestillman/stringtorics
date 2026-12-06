@@ -177,19 +177,12 @@ normalToricVariety CalabiYauInToric := opts -> X -> (
 rays CalabiYauInToric :=  List => {} >> o -> X -> rays cyPolytope X
 max CalabiYauInToric := X -> X#"triangulation"
 
--- TODO: triangulation is used with 2 different pieces of data:
---  with, without cone point!  Change this to use only one point.
--- Also: there are 4 matrices one can imagine: A, A0 (A with origin), Ah, A0h...
--- We need to be consistent about these!
--- TODO: do we really need this?
+-- triangulation X: the fan of X's toric variety, as a Triangulation on raysMatrix Q (Q = the
+-- polytope of X; no origin), cached in X.cache.  (All CalabiYauInToric's are Batyrev ones for now.)
 triangulation CalabiYauInToric := Triangulation => opts -> X -> (
     if opts.Homogenize =!= null then error "Homogenize flag is not used in this method";
-    if not X.cache#?"triangulation" then (
-        rys := X#"polytopeData"#"rays";
-        d := #rys#0;
-        B := (transpose matrix rys) | matrix{d:{0}};
-        X.cache#"triangulation" = triangulation(B, for t in X#"triangulation" list append(t, #rys)); -- TODO: BUG?? where is "triangulation" key? In cache??
-        );
+    if not X.cache#?"triangulation" then
+        X.cache#"triangulation" = triangulation(raysMatrix X#"polytopeData", max X);
     X.cache#"triangulation"
     )
 
