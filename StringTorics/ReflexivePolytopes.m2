@@ -629,13 +629,10 @@ findAllFRVTs ReflexivePolytope := List => Q -> (
     Q.cache#"vtriangulations"
     )
 
--- TODO: this can't always be right??  It knows nothing about the
--- order of rays, and which rays, we are using.
+-- findOneFRST Q: one fine regular star triangulation of rays Q (+ the origin), as a list of
+-- maximal cones, each a list of indices into rays Q.
 findOneFRST = method()
-findOneFRST ReflexivePolytope := Q -> (
-    -- TODO: this is NOT correct if any rays interior to facets 
-    last regularStarTriangulation polytope Q -- the 'last' removes the list of vertices
-    )
+findOneFRST ReflexivePolytope := List => Q -> max oneStarTriangulation transpose matrix rays Q
 
 restrictTriangulation = method()
 restrictTriangulation(ZZ, ReflexivePolytope, List) := List => (d, Q, tri) -> (

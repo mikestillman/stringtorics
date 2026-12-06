@@ -669,41 +669,24 @@ reflexiveToSimplicialToricVarietyCleanDegrees Polyhedron := Sequence => opts -> 
       A
       )
 
--- TODO: what should this be returning??  Probably a Triangulation object.
--- But with or without the cone vertex??
+-- regularStarTriangulation P2: P2 is a reflexive Polyhedron.  Returns (LP, tri): LP is the
+-- list of the nonzero lattice points of P2 (in the order of latticePointList), and tri is a
+-- fine regular star triangulation of LP + origin, as a fan on LP (maximal cones = lists of
+-- indices into LP; the origin is not included).
+-- regularStarTriangulation(maxdim, P2): the same, using only the lattice points on faces of
+-- P2 of dimension <= maxdim.
+-- Both use oneStarTriangulation (Triangulations).
+-- TODO: return a Triangulation object?  findOneFRST is the version for ReflexivePolytope.
 regularStarTriangulation = method()
 regularStarTriangulation Polyhedron := (P2) -> (
-    LP := drop(latticePointList P2, -1);
-    A := transpose matrix LP;
-    tri := max regularFineTriangulation A;
-    -- Now, this is not a star triangulation...  But we think we can make it so in the
-    -- following way.
-    facetlist := (faceList(dim P2-1, P2))/(f -> latticePointList(P2,f));
-    newtri := sort flatten for f in tri list (
-        fac := select(facetlist, g -> #((set f) * (set g)) == dim P2);
-        for g in fac list sort toList ((set f) * (set g))
-        );
-    (LP,newtri)
+    LP := select(latticePointList P2, lp -> any(lp, a -> a != 0));
+    (LP, max oneStarTriangulation transpose matrix LP)
     )
 
 regularStarTriangulation(ZZ,Polyhedron) := (maxdim, P2) -> (
     LP := select(latticePointList P2, lp -> dim(P2, minimalFace(P2, lp)) <= maxdim);
-    A := transpose matrix LP;
-    A = A | matrix for i from 1 to numRows A list {0};
-    tri := topcomRegularFineTriangulation A;
-    -- Now, this is not a star triangulation...  But we think we can make it so in the
-    -- following way.
-    H := latticePointHash P2;
-    fullset := set for lp in LP list H#lp;
-    facetlist := faceList(dim P2-1, P2);
-    facetlist = facetlist/(f -> (
-            sort toList(set latticePointList(P2,f) * fullset)
-            ));
-    newtri := sort flatten for f in tri list (
-        fac := select(facetlist, g -> #((set f) * (set g)) == dim P2);
-        for g in fac list sort toList ((set f) * (set g))
-        );
-    (LP,newtri)
+    LP = select(LP, lp -> any(lp, a -> a != 0));
+    (LP, max oneStarTriangulation transpose matrix LP)
     )
 
 
@@ -774,64 +757,18 @@ exampleP111122'44 = () -> (value /// () -> (
     )
 
  findAllFRSTs NormalToricVariety := (V) -> findAllFRSTs transpose matrix rays V
- findAllFRSTs Matrix := List => (A) -> (
-     A1 := A | map(target A, (ring source A)^1, 0);
-     Ts := allTriangulations(A1, Fine => true, RegularOnly => true);
-     if #Ts === 0 or #Ts#0 == 0 then (
-         count := 0;
-         while count < 10 and (#Ts === 0 or #Ts#0 == 0) do (
-             Ts = allTriangulations(A1, Fine => true, RegularOnly => true);
-             count = count + 1;
-             );
-         --if #Ts == 0 then error "no triangulation could be found";
-         << "WARNING: TOPCOM failed to find triangulations, then found them after " << 
-           count << " attempt(s)" << endl;
-         );
-     --<< "Ts = (before selection): " << netList Ts << endl;
-     Ts1 := select(Ts, isStar);
-     --<< "Ts1 = (after): " << netList Ts1 << endl;
-     assert all(Ts1, tri -> all(max tri, s -> s#-1 == numcols A));
-     result := Ts1/(t -> (entries transpose A, (max t)/(s -> drop(s, -1))));
-     result/last -- get rid of the actual vertices, which should match columns of A
-     )
+ -- findAllFRSTs A: the fine regular star triangulations of the columns of A + origin, as fans
+ -- on the columns of A (maximal cones = lists of column indices; the origin is not included).
+ findAllFRSTs Matrix := List => (A) -> (starTriangulations A)/max
 
 -- findAllSimplicialFans A: all simplicial fans (triangulations of the vector
 -- configuration given by the columns of A), as lists of maximal cones (lists of
 -- column indices).  Fine => true: only those using every column.  RegularOnly =>
 -- true: only the regular ones (for a complete fan: the projective ones).
---
--- TOPCOM enumerates all triangulations (ConnectedToRegular => false: the
--- flip-graph search from a regular triangulation sometimes returned nothing on
--- vector configurations).  Regularity is then tested with the engine LP
--- (isRegularTriangulation, Strategy => Engine).  This replaces
--- isProjective normalToricVariety, which was ~30 times slower and wrongly
--- rejects some projective fans (an integer-span test in its last line).
---
--- In the past TOPCOM occasionally returned no triangulations at all; a valid
--- configuration always has one, so we retry a few times, warning each time.
--- (Not observed in Dec 2026 tests: 400 repeated calls, always the same answer.)
+-- Uses simplicialFans (Triangulations), which checks regularity with the engine LP.
 findAllSimplicialFans = method(Options => {Fine => true, RegularOnly => true})
-findAllSimplicialFans Matrix := List => opts -> (A) -> (
-    callTopcom := () -> topcomAllTriangulations(A,
-        Homogenize => false,
-        RegularOnly => false,
-        ConnectedToRegular => false,
-        Fine => opts.Fine);
-    maxAttempts := 5;
-    Ts := callTopcom();
-    attempt := 1;
-    while (#Ts == 0 or #Ts#0 == 0) and attempt < maxAttempts do (
-        attempt = attempt + 1;
-        << "warning: findAllSimplicialFans: TOPCOM returned no triangulations; trying again (attempt "
-           << attempt << " of " << maxAttempts << ")" << endl;
-        Ts = callTopcom();
-        );
-    if #Ts == 0 or #Ts#0 == 0 then
-        error("findAllSimplicialFans: TOPCOM returned no triangulations in " | maxAttempts | " attempts");
-    if opts.RegularOnly then
-        Ts = select(Ts, T -> isRegularTriangulation(A, T, Strategy => Engine));
-    Ts
-    )
+findAllSimplicialFans Matrix := List => opts -> (A) ->
+    (simplicialFans(A, Fine => opts.Fine, RegularOnly => opts.RegularOnly))/max
 
 ----------------------------------------------------------------
 -- FRST Triangulations (Fine, regular, star triangulations) ----

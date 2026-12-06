@@ -559,37 +559,17 @@ TEST ///
   assert(TRI === TRI2) -- works!
   assert topcomIsTriangulation(Amat, TRI)
 
-  -- let's check 'flipCandidates'
-  C = flipCandidates(Amat, TRI)  
-  4! * volumeVector(Amat, TRI)
-  bistellarFlip(TRI, C_0) === null
-  bistellarFlip(TRI, C_1) === null
-
-  TRI2 = bistellarFlip(TRI, C_2)
-  wts2 = regularTriangulationWeights(Amat, TRI2)
-  assert(wts2 == {1, 1, 2, 0, 0, 0, 0, 0}) -- doesn't really need to be the same.
-  TRI2' = regularSubdivision(Amat, matrix {wts2}) -- good!
-  assert(TRI2 == TRI2')
-
-  TRI3 = bistellarFlip(TRI, C_3)
-  wts3 = regularTriangulationWeights(Amat, TRI3)
-  TRI3' = regularSubdivision(Amat, matrix {wts3}) -- good!
-  assert(TRI3 == TRI3')
-
-  bistellarFlip(TRI, C_4) === null
-  
-  bistellarFlip(TRI, C_5) === null
-
-  TRI6 = bistellarFlip(TRI, C_6)
-  wts6 = regularTriangulationWeights(Amat, TRI6)
-  assert(wts6 == {-1, 3, 2, 0, 0, 0, 0, 0}) -- doesn't need to be the case.
-  TRI6' = regularSubdivision(Amat, matrix{wts6}) -- good!
-  assert(TRI6' == TRI6)
-
-  4! * volumeVector(Amat, TRI)
-  4! * volumeVector(Amat, bistellarFlip(TRI, C_2))
-  4! * volumeVector(Amat, bistellarFlip(TRI, C_3))
-  4! * volumeVector(Amat, bistellarFlip(TRI, C_6))
+  -- flips: every flip of TRI that exists is again a regular triangulation, and its
+  -- weights give it back.  (The order of the flip candidates and the weights found are
+  -- not fixed, so the test does not depend on them.)
+  C = flipCandidates(Amat, TRI);
+  flipped = select(apply(C, c -> bistellarFlip(TRI, c)), T -> T =!= null);
+  assert(#flipped > 0)
+  for T in flipped do (
+      wts := regularTriangulationWeights(Amat, T);
+      assert(regularSubdivision(Amat, matrix{wts}) == T);
+      assert(volumeVector(Amat, T) =!= volumeVector(Amat, TRI));
+      )
 ///
 
 -*
