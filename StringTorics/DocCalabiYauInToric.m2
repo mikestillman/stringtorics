@@ -498,14 +498,17 @@ doc ///
   Key
     calabiYau
     (calabiYau, ReflexivePolytope, List)
+    (calabiYau, ReflexivePolytope, Triangulation)
   Headline
     construct a Calabi-Yau hypersurface from a reflexive polytope and triangulation
   Usage
     X = calabiYau(Q, T)
   Inputs
     Q:ReflexivePolytope
-    T:List
-      a triangulation of $Q$, given as a list of lists of indices into @TT "rays Q"@
+    T:{List,Triangulation}
+      a fine, regular, star triangulation of the rays of $Q$: a list of maximal cones (lists of
+      indices into @TT "rays Q"@), or a @TO "Triangulations::Triangulation"@ whose matrix has
+      the rays of $Q$ as columns, in the order of @TT "rays Q"@
     ID => ZZ
       an optional integer label for this CY
     PicardRing => Ring
@@ -532,7 +535,21 @@ doc ///
       label X
       hh^(1,1) X
       hh^(1,2) X
+    Text
+      The triangulation may also be a @TO "Triangulations::Triangulation"@, for example from
+      @TO (findOneFRST, ReflexivePolytope)@.  Then @TT "triangulation X"@ returns it.  (With a
+      list, @TT "triangulation X"@ makes the Triangulation when first asked for.)  In both
+      cases $X$ stores the list of maximal cones, @TT "max X"@.
+    Example
+      T = findOneFRST Q
+      X2 = calabiYau(Q, T)
+      assert(triangulation X2 === T)
+      assert(max X2 == max T)
+    Text
+      The input is not checked to be a fine, regular, star triangulation (for a
+      Triangulation, only its matrix is checked).
   SeeAlso
+    (findOneFRST, ReflexivePolytope)
     (makeCY, ReflexivePolytope)
     (findAllCYs, ReflexivePolytope)
     CalabiYauInToric

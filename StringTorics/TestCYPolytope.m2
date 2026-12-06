@@ -637,10 +637,18 @@ TEST /// -- test of: raysMatrix, allPointsMatrix, triangulation CalabiYauInToric
   assert(B_{0..6} == A) -- the rays come first: cone lists mean the same on both
   -- triangulation X: the fan of X, on raysMatrix Q (used to fail)
   T = findOneFRST Q;
+  assert(instance(T, Triangulation) and matrix T === A)
   X = calabiYau(Q, T);
   TX = triangulation X;
-  assert(matrix TX === A and max TX == max X and max X == T)
-  assert(TX === triangulation X) -- cached
+  assert(TX === T and max X == max T) -- calabiYau(Q, T) keeps T
+  X1 = calabiYau(Q, max T); -- the List version: triangulation X1 is made on demand
+  TX1 = triangulation X1;
+  assert(matrix TX1 === A and max TX1 == max T)
+  assert(TX1 === triangulation X1) -- cached
+  T2 = triangulation(transpose matrix rays Q, max T); -- an equal, but different, matrix
+  assert(matrix triangulation calabiYau(Q, T2) === A)
+  assert(try (calabiYau(Q, triangulation(B, max T)); false) else true) -- wrong configuration
+  assert(max triangulation makeCY Q == max T)
   assert isWellDefined TX
   assert refinesFaceFan TX
   -- the same fan on all points: not fine there (the facet point is unused), same answers

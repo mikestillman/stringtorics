@@ -644,10 +644,10 @@ findAllFRVTs ReflexivePolytope := List => Q -> (
     Q.cache#"vtriangulations"
     )
 
--- findOneFRST Q: one fine regular star triangulation of rays Q (+ the origin), as a list of
--- maximal cones, each a list of indices into rays Q.
+-- findOneFRST Q: one fine regular star triangulation of rays Q (+ the origin), as a fan on
+-- raysMatrix Q: a Triangulation whose maximal cones are lists of indices into rays Q.
 findOneFRST = method()
-findOneFRST ReflexivePolytope := List => Q -> max oneStarTriangulation raysMatrix Q
+findOneFRST ReflexivePolytope := Triangulation => Q -> oneStarTriangulation raysMatrix Q
 
 restrictTriangulation = method()
 restrictTriangulation(ZZ, ReflexivePolytope, List) := List => (d, Q, tri) -> (

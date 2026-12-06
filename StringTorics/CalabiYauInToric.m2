@@ -74,6 +74,18 @@ calabiYau(ReflexivePolytope, List) := CalabiYauInToric => opts -> (Q, triang) ->
     X
     )
 
+-- calabiYau(Q, T): T a Triangulation on the rays of Q (raysMatrix Q, or a matrix with the same
+-- columns).  X stores the list max T (as the List version does), and keeps a Triangulation on
+-- raysMatrix Q as triangulation X.
+calabiYau(ReflexivePolytope, Triangulation) := CalabiYauInToric => opts -> (Q, T) -> (
+    A := raysMatrix Q;
+    if matrix T =!= A and entries matrix T =!= entries A then
+        error "calabiYau: expected a triangulation of the rays of Q (in the order of rays Q)";
+    X := calabiYau(Q, max T, opts);
+    X.cache#"triangulation" = if matrix T === A then T else triangulation(A, max T);
+    X
+    )
+
 cyData = method(Options => options calabiYau)
 cyData(CYPolytope, List) := opts -> (Q, triang) -> calabiYau(Q, triang, opts)
 
@@ -128,12 +140,7 @@ dump CalabiYauInToric := String => {} >> opts -> X -> (
     )
 
 makeCY = method(Options => options calabiYau)
-makeCY ReflexivePolytope := CalabiYauInToric => opts -> Q -> (
-    P2 := polytope Q;
-    (LP,tri) := regularStarTriangulation(dim P2-2,P2);
-    if rays Q =!= LP then error "I have a lattice point mismatch";
-    calabiYau(Q, tri, opts)
-    )    
+makeCY ReflexivePolytope := CalabiYauInToric => opts -> Q -> calabiYau(Q, findOneFRST Q, opts)
 
 makeCY CYPolytope := CalabiYauInToric => opts -> Q -> (
     error "makeCY CYPolytope: use ReflexivePolytope instead";

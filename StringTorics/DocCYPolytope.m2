@@ -1122,6 +1122,54 @@ doc ///
 
 doc ///
   Key
+    findOneFRST
+    (findOneFRST, ReflexivePolytope)
+  Headline
+    one fine, regular, star triangulation of the rays of a reflexive polytope
+  Usage
+    T = findOneFRST Q
+  Inputs
+    Q:ReflexivePolytope
+  Outputs
+    T:Triangulation
+      a fan whose maximal cones are lists of indices into @TT "rays Q"@
+  Description
+    Text
+      This returns one fine, regular, star triangulation of the lattice points
+      @TT "rays Q"@ together with the origin (the rays are the nonzero lattice points of $Q$
+      not interior to facets).  It is given as the fan of cones over the boundary simplices,
+      so the origin does not appear: the result is a @TO "Triangulations::Triangulation"@
+      whose matrix has the rays of $Q$ as columns, in the order of @TT "rays Q"@, and each
+      maximal cone is a list of indices into @TT "rays Q"@.  Every cone lies in a facet of the
+      polytope, so the fan refines the face fan, and it uses every ray.
+    Example
+      Q = reflexivePolytope {{-1,-1,1,1}, {-1,-1,1,2}, {-1,-1,3,1}, {-1,7,-5,-4}, {1,-1,0,0}};
+      #rays Q
+      T = findOneFRST Q
+      max T
+      assert(matrix T == transpose matrix rays Q)
+      assert(isFine T and isRegularTriangulation T and refinesFaceFan T)
+    Text
+      The triangulation determines a Calabi-Yau hypersurface.
+    Example
+      X = calabiYau(Q, T)
+      assert(triangulation X === T)
+      hh^(1,1) X
+    Text
+      The computation uses @TO "Triangulations::oneStarTriangulation"@, which is fast even
+      for large polytopes (one to two seconds at $h^{1,1} = 491$, with about 500 rays).  The
+      answer is not cached in $Q$; all triangulations of $Q$ made by this package share one
+      matrix (with its cached data), kept in $Q$.  To find all such triangulations, see
+      @TO (findAllFRSTs, ReflexivePolytope)@.
+  SeeAlso
+    (findAllFRSTs, ReflexivePolytope)
+    (calabiYau, ReflexivePolytope, Triangulation)
+    (makeCY, ReflexivePolytope)
+    "Triangulations::refinesFaceFan"
+///
+
+doc ///
+  Key
     "normal form of a reflexive polytope"
   Headline
     algorithm for computing normal forms of polytopes
