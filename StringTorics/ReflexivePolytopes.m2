@@ -39,11 +39,10 @@ ReflexivePolytopeCache = {
     "glsm" => {value, toString, List},
     "annotatedFaces" => {value, toString, List},
     "automorphisms" => {value, toString, List},
-    "autPermutations" => {value, toString, List},
-    "allFRVTs" => {value, toString, Boolean},
-    "allFRSTs" => {value, toString, Boolean},
-    "ptriangulations" => {value, toString, List},
-    "vtriangulations" => {value, toString, List}  -- simplicial fans which are not induced by the polytope
+    "autPermutations" => {value, toString, List}
+    -- Triangulations ("FRSTs", "FRVTs") are not written: they are large, and will go in their
+    -- own database.  Older files may have "ptriangulations", "vtriangulations", "allFRSTs",
+    -- "allFRVTs" lines; these are ignored.
     }
 
 reflexivePolytope = method(Options => {
@@ -597,51 +596,47 @@ allPointsMatrix ReflexivePolytope := Matrix => Q -> (
     Q.cache#"allPointsMatrix"
     )
 
+-- All (fine, regular) triangulations of Q, as Triangulation objects on raysMatrix Q, sorted by
+-- max T.  Cached in Q.cache (not written by dump: triangulations are large):
+--   "FRSTs": the fine regular star triangulations of rays Q + origin, as fans on rays Q
+--            (these refine the face fan of Q);
+--   "FRVTs": the fine regular simplicial fans on rays Q which do NOT refine the face fan;
+--   "allFRSTs", "allFRVTs": true once the corresponding list is complete.
+-- (Fans on all nonzero lattice points, allPointsMatrix Q, are not computed here yet.)
+sortTriangulations = method()
+sortTriangulations List := List => Ts -> (sort apply(Ts, T -> (max T, T)))/last
+
 computeFRVTs = method()
 computeFRVTs ReflexivePolytope := Q -> (
-    -- sets "ptriangulations", "vtriangulations" (these are the ones that are *not* in ptriangulations.
-    -- also sets "allPtriangulations", "allVtriangulations"
-    -- maybe: FRSTs, FRVTs
-    --  where FRSTs are the fine regular star triangulations, that is, the triangulations of the
-    --   point set given by the rays of Q.
-    --  FRVTs: fine regular vector triangulations, that are not in the above list.
-    -- If we have computed all triangulations, we also set allFRVTs to true.  If we have computed some,
-    --  but are not sure if we have them all,we set it to false.  Not set at all: means we have not
-    --  computed triangulations yet.
     if Q.cache#?"allFRVTs" and Q.cache#"allFRVTs" then return;
-    -- these are currently all FINE, REGULAR triangulations.  TODO question: should we include non-fine
-    -- triangulations too?
-    -- TODO: maybe have a max number we stash?
-    -- simplicialFans: all fine regular simplicial fans on the columns of A, sharing the matrix A;
-    -- refinesFaceFan T: every cone of T lies in a facet of conv(A) = Q's N-polytope, i.e.
+    -- simplicialFans: all fine regular simplicial fans on the columns of raysMatrix Q;
+    -- refinesFaceFan T: every cone of T lies in a facet of conv(rays Q) (Q's N-polytope), i.e.
     -- T comes from a star triangulation of the points (an FRST).
-    vtris := simplicialFans raysMatrix Q;
-    H := partition(refinesFaceFan, vtris, {true, false});
-    Q.cache#"vtriangulations" = sort for t in H#false list max t; -- might be zero of these
+    H := partition(refinesFaceFan, simplicialFans raysMatrix Q, {true, false});
+    Q.cache#"FRVTs" = sortTriangulations H#false; -- might be empty
     if not Q.cache#?"allFRSTs" then (
-        Q.cache#"ptriangulations" = sort for t in H#true list max t; -- there had better be at least one here.
+        Q.cache#"FRSTs" = sortTriangulations H#true;
         Q.cache#"allFRSTs" = true;
-        ); -- TODO possibly: check that what is there is the same as what we have just computed?
-    Q.cache#"allFRVTs" = true; -- currently, we have not coded the partial computation of these fans..
+        );
+    Q.cache#"allFRVTs" = true;
     )
 
 computeFRSTs = method()
 computeFRSTs ReflexivePolytope := Q -> (
     if Q.cache#?"allFRSTs" and Q.cache#"allFRSTs" then return;
-    Ts := findAllFRSTs raysMatrix Q;
-    Q.cache#"ptriangulations" = Ts;
+    Q.cache#"FRSTs" = sortTriangulations findAllFRSTs raysMatrix Q;
     Q.cache#"allFRSTs" = true;
     );
 
 findAllFRSTs ReflexivePolytope := List => Q -> (
-    if not Q.cache#?"allFRSTs" then computeFRSTs Q;
-    Q.cache#"ptriangulations"
+    computeFRSTs Q;
+    Q.cache#"FRSTs"
     )
 
 findAllFRVTs = method()
 findAllFRVTs ReflexivePolytope := List => Q -> (
-    if not Q.cache#?"allFRVTs" then computeFRVTs Q;
-    Q.cache#"vtriangulations"
+    computeFRVTs Q;
+    Q.cache#"FRVTs"
     )
 
 -- findOneFRST Q: one fine regular star triangulation of rays Q (+ the origin), as a fan on
@@ -666,6 +661,9 @@ restrictTriangulation(ZZ, ReflexivePolytope, List) := List => (d, Q, tri) -> (
         atri
         )
     )
+
+restrictTriangulation(ZZ, ReflexivePolytope, Triangulation) := List => (d, Q, T) ->
+    restrictTriangulation(d, Q, max T)
 
 normalizeByAutomorphisms = method()
 normalizeByAutomorphisms(List, List) := (gPerms, T) -> (
@@ -695,9 +693,9 @@ partitionFRSTsByDFaceEquivalence(ZZ, ReflexivePolytope) := HashTable => opts -> 
               else 
                  {splice{0..#rays Q - 1}}; -- only the identity permutation
     f := if d < dim Q then 
-             (tri -> normalizeByAutomorphisms(gPerms, restrictTriangulation(d, Q, tri)))
+             (T -> normalizeByAutomorphisms(gPerms, restrictTriangulation(d, Q, max T)))
          else 
-             (tri -> normalizeByAutomorphisms(gPerms, tri));
+             (T -> normalizeByAutomorphisms(gPerms, max T));
     partition(f, Ts)
     )
 

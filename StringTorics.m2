@@ -757,8 +757,9 @@ exampleP111122'44 = () -> (value /// () -> (
 
  findAllFRSTs NormalToricVariety := (V) -> findAllFRSTs transpose matrix rays V
  -- findAllFRSTs A: the fine regular star triangulations of the columns of A + origin, as fans
- -- on the columns of A (maximal cones = lists of column indices; the origin is not included).
- findAllFRSTs Matrix := List => (A) -> (starTriangulations A)/max
+ -- on the columns of A: Triangulation objects on A (maximal cones = lists of column indices; the
+ -- origin is not included).
+ findAllFRSTs Matrix := List => (A) -> starTriangulations A
 
 -- findAllSimplicialFans A: all simplicial fans (triangulations of the vector
 -- configuration given by the columns of A), as lists of maximal cones (lists of

@@ -649,6 +649,18 @@ TEST /// -- test of: raysMatrix, allPointsMatrix, triangulation CalabiYauInToric
   assert(matrix triangulation calabiYau(Q, T2) === A)
   assert(try (calabiYau(Q, triangulation(B, max T)); false) else true) -- wrong configuration
   assert(max triangulation makeCY Q == max T)
+  -- findAllFRSTs Q: Triangulations on raysMatrix Q, cached in Q, not written by dump
+  Ts = findAllFRSTs Q;
+  assert(Ts === findAllFRSTs Q)
+  assert all(Ts, T -> matrix T === A)
+  assert(apply(Ts, max) == sort apply(Ts, max))
+  assert(member(max T, apply(Ts, max)))
+  assert(not match("FRST|triangulations", dump Q))
+  Q2 = reflexivePolytope dump Q;
+  assert(apply(findAllFRSTs Q2, max) == apply(Ts, max))
+  -- older records with triangulations still read (those lines are ignored)
+  Q3 = reflexivePolytope(dump Q | "  allFRSTs:true\n  ptriangulations:{{{0,1,2,3}}}\n");
+  assert(Q3 === Q and not Q3.cache#?"FRSTs")
   assert isWellDefined TX
   assert refinesFaceFan TX
   -- the same fan on all points: not fine there (the facet point is unused), same answers

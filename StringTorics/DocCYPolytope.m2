@@ -1073,26 +1073,39 @@ doc ///
     (findAllFRSTs, Matrix)
     (findAllFRSTs, NormalToricVariety)
   Headline
-    compute all fine, regular, star triangulations of a point set, using topcom
+    all fine, regular, star triangulations, as fans
   Usage
     findAllFRSTs Q
+    findAllFRSTs A
+    findAllFRSTs V
   Inputs
-    Q:{ReflexivePolytope, Polyhedron, Matrix, NormalToricVariety}
+    Q:ReflexivePolytope
+    A:Matrix
+      over ZZ, whose columns are nonzero points, with the origin in the interior of their
+      convex hull
+    V:NormalToricVariety
+      its rays are used as the columns of $A$
   Outputs
     :List
-      of all triangulations
+      of @TO "Triangulations::Triangulation"@ objects: for $Q$, sorted by their lists of
+      maximal cones
   Consequences
-    Item 
-      For ReflexivePolytope's, this information is cached in $Q$, under {\tt Q.cache.AllFRSTs}
+    Item
+      For a reflexive polytope, the list is cached in $Q$ (but not written by @TO dump@)
   Description
     Text
-      Given a matrix whose columns are points, this returns all fine (i.e. using all the columns), regular,
-      star triangulations.  The returned triangulations are lists of lists of integer indices into the
-      rays corresponding to the columns, vertices, etc. of the underlying object.
+      Given a matrix $A$, this returns all fine, regular triangulations of the columns of $A$
+      together with the origin, which are star at the origin (every maximal simplex contains
+      it).  Each is given as the fan of cones over the boundary simplices: a Triangulation
+      on $A$ whose maximal cones are lists of column indices (the origin does not appear).
+      This is @TO "Triangulations::starTriangulations"@.
 
-      Given a reflexive polytope (or a canonical polytope, that is, a lattice polytope whose only
-      interior lattice point is the origin), this function uses all of the "rays" (lattice points not interior
-      to facets or equal to the origin).
+      Given a reflexive polytope $Q$, the points are the rays of $Q$ (the nonzero lattice
+      points not interior to facets), in the order of @TT "rays Q"@, so each maximal cone
+      is a list of indices into @TT "rays Q"@.  All the triangulations share one matrix,
+      kept in $Q$.  Every cone lies in a facet of the polytope, so these fans refine its
+      face fan; the fine regular fans on the rays that do not are found by
+      @TO (findAllFRVTs, ReflexivePolytope)@.
     Example
       tope = KSEntry "4 6  M:33 6 N:11 6 H:6,30 [-48] id:8
         1   0   0   3  -3  -3
@@ -1102,22 +1115,76 @@ doc ///
         "
       Q = reflexivePolytope tope
       #rays Q == 10
-      time Ts = findAllFRSTs Q -- takes very small amount of time
+      elapsedTime Ts = findAllFRSTs Q;
       #Ts
-      V = normalToricVariety(rays Q, Ts#0)
-      isWellDefined V
-      isSimplicial V
-      isProjective V
+      T = first Ts
+      assert all(Ts, T -> refinesFaceFan T and isFine T)
+      V = normalToricVariety(rays Q, max T)
+      assert(isWellDefined V and isSimplicial V and isProjective V)
+      X = calabiYau(Q, T)
+      hh^(1,1) X
+    Text
+      The same triangulations, computed from the matrix (in another order, and on a different
+      matrix).
     Example
       A = transpose matrix rays Q
-      findAllFRSTs A
+      Ts2 = findAllFRSTs A;
+      assert(sort apply(Ts2, max) == apply(Ts, max))
   Caveat
-    This function has no way to only return some of the triangulations.  For that, see
-    @TO generateTriangulations@.
+    This computes all of the triangulations (using topcom), which is only practical for small
+    $h^{1,1}$.  For one triangulation, see @TO (findOneFRST, ReflexivePolytope)@.
   SeeAlso
-    findOneFRST
+    (findOneFRST, ReflexivePolytope)
+    (findAllFRVTs, ReflexivePolytope)
+    (calabiYau, ReflexivePolytope, Triangulation)
     reflexivePolytope
     normalToricVariety
+///
+
+doc ///
+  Key
+    findAllFRVTs
+    (findAllFRVTs, ReflexivePolytope)
+  Headline
+    all fine, regular simplicial fans on the rays of a reflexive polytope which do not refine its face fan
+  Usage
+    findAllFRVTs Q
+  Inputs
+    Q:ReflexivePolytope
+  Outputs
+    :List
+      of @TO "Triangulations::Triangulation"@ objects, sorted by their lists of maximal cones
+  Consequences
+    Item
+      The list is cached in $Q$ (but not written by @TO dump@).  The fine, regular, star
+      triangulations are cached too, if they were not already.
+  Description
+    Text
+      This returns the complete simplicial fans whose rays are exactly the rays of $Q$ (the
+      nonzero lattice points not interior to facets), which are regular (so the toric variety
+      is projective), but which do not refine the face fan of $Q$: some cone does not lie in a
+      facet.  The hypersurfaces in such toric varieties are not Batyrev's Calabi-Yau
+      hypersurfaces.  As for @TO (findAllFRSTs, ReflexivePolytope)@, each fan is a
+      Triangulation on the rays of $Q$, in the order of @TT "rays Q"@, and all of them share
+      one matrix, kept in $Q$.
+
+      The fine regular fans on the rays are exactly the union of these and the fans from
+      @TO (findAllFRSTs, ReflexivePolytope)@.
+    Example
+      Q = reflexivePolytope {{-1,-1,0,1}, {-1,-1,0,2}, {-1,-1,1,1}, {-1,2,0,-1}, {-1,2,1,0}, {2,-1,-1,-1}};
+      #rays Q
+      Fs = findAllFRVTs Q;
+      #Fs
+      #findAllFRSTs Q
+      assert all(Fs, T -> isFine T and isRegularTriangulation T and not refinesFaceFan T)
+      assert(#Fs + #findAllFRSTs Q == #simplicialFans transpose matrix rays Q)
+  Caveat
+    This computes all fine regular fans on the rays (using topcom), so it is only practical for
+    small $h^{1,1}$.  Fans using lattice points interior to facets are not included (yet).
+  SeeAlso
+    (findAllFRSTs, ReflexivePolytope)
+    "Triangulations::simplicialFans"
+    "Triangulations::refinesFaceFan"
 ///
 
 doc ///
