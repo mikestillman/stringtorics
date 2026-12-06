@@ -120,7 +120,6 @@ export {
     "automorphismGroupOrder",
 
     -- current triangulation code for ReflexivePolytope type...
-    "isTriangulationOfPolytope",
     "findAllSimplicialFans",
     "findOneFRST",
     "findAllFRSTs", -- fine regular, point triangulations

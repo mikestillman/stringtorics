@@ -467,8 +467,9 @@ automorphismsAsPermutations CYPolytopeNew := {} >> opts -> Q -> (
 -- and vector configurations --
 -------------------------------
 -- REVIEW
---isTriangulationOfPolytope = method()
-isTriangulationOfPolytope(CYPolytopeNew, List) := Boolean => (Q, T) -> (
+-- (was isTriangulationOfPolytope; renamed when that was removed from ReflexivePolytopes.m2)
+isTriangulationOfPolytopeNew = method()
+isTriangulationOfPolytopeNew(CYPolytopeNew, List) := Boolean => (Q, T) -> (
     -- important assumption: T *is* a triangulation of the vector configuration given
     -- by `rays Q`.
     -- I could imagine this being slow, but so far it seems ok
@@ -479,7 +480,7 @@ isTriangulationOfPolytope(CYPolytopeNew, List) := Boolean => (Q, T) -> (
     true
     )
 -- REVIEW
-isTriangulationOfPolytope(CYPolytopeNew, Triangulation) := (Q, T) -> isTriangulationOfPolytope(Q, max T)
+isTriangulationOfPolytopeNew(CYPolytopeNew, Triangulation) := (Q, T) -> isTriangulationOfPolytopeNew(Q, max T)
 
 -- local function
 -- REVIEW
@@ -498,7 +499,7 @@ computeFRVTsNew = Q -> (
     -- triangulations too?
     -- TODO: maybe have a max number we stash?
     vtris := findAllSimplicialFans(transpose matrix rays Q);
-    H := partition(t -> isTriangulationOfPolytope(Q,t), vtris, {true, false});
+    H := partition(t -> isTriangulationOfPolytopeNew(Q,t), vtris, {true, false});
     Q.cache#"vtriangulations" = sort for t in H#false list t; -- might be zero of these
     if not Q.cache#?"allFRSTs" then (
         Q.cache#"ptriangulations" = sort for t in H#true list t; -- there had better be at least one here.

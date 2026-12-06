@@ -100,7 +100,7 @@ doc ///
     	    @UL {
                 TO (findOneFRST, ReflexivePolytope),
         	TO (findAllFRSTs, ReflexivePolytope),
-                TO isTriangulationOfPolytope,
+                TO "Triangulations::refinesFaceFan",
     	    }@
         Text
     	    @SUBSECTION "Features common to all Calabi-Yau hypersurfaces arising from a polytope"@

@@ -572,18 +572,14 @@ automorphismsAsPermutations ReflexivePolytope := {Limit => automorphismLimitDefa
 -- Both point configurations --
 -- and vector configurations --
 -------------------------------
-isTriangulationOfPolytope = method()
-isTriangulationOfPolytope(ReflexivePolytope, List) := Boolean => (Q, T) -> (
-    -- important assumption: T *is* a triangulation of the vector configuration given
-    -- by `rays Q`.
-    -- I could imagine this being slow, but so far it seems ok
-    facetsQ := for x in annotatedFaces Q list if x#0 =!= dim Q - 1 then continue else set x#2;
-    for t in T do (
-        if any(facetsQ, f -> isSubset(t, f)) then continue else return false;
-        );
-    true
+-- raysMatrix Q: the matrix whose columns are rays Q, made once and kept in Q.cache, so that all
+-- Triangulation objects for Q share it (Triangulations stores per-matrix data, e.g. the facets
+-- of conv(A) used by refinesFaceFan, with the matrix).
+raysMatrix = method()
+raysMatrix ReflexivePolytope := Matrix => Q -> (
+    if not Q.cache#?"raysMatrix" then Q.cache#"raysMatrix" = transpose matrix rays Q;
+    Q.cache#"raysMatrix"
     )
-isTriangulationOfPolytope(ReflexivePolytope, Triangulation) := (Q, T) -> isTriangulationOfPolytope(Q, max T)
 
 computeFRVTs = method()
 computeFRVTs ReflexivePolytope := Q -> (
@@ -600,11 +596,14 @@ computeFRVTs ReflexivePolytope := Q -> (
     -- these are currently all FINE, REGULAR triangulations.  TODO question: should we include non-fine
     -- triangulations too?
     -- TODO: maybe have a max number we stash?
-    vtris := findAllSimplicialFans(transpose matrix rays Q);
-    H := partition(t -> isTriangulationOfPolytope(Q,t), vtris, {true, false});
-    Q.cache#"vtriangulations" = sort for t in H#false list t; -- might be zero of these
+    -- simplicialFans: all fine regular simplicial fans on the columns of A, sharing the matrix A;
+    -- refinesFaceFan T: every cone of T lies in a facet of conv(A) = Q's N-polytope, i.e.
+    -- T comes from a star triangulation of the points (an FRST).
+    vtris := simplicialFans raysMatrix Q;
+    H := partition(refinesFaceFan, vtris, {true, false});
+    Q.cache#"vtriangulations" = sort for t in H#false list max t; -- might be zero of these
     if not Q.cache#?"allFRSTs" then (
-        Q.cache#"ptriangulations" = sort for t in H#true list t; -- there had better be at least one here.
+        Q.cache#"ptriangulations" = sort for t in H#true list max t; -- there had better be at least one here.
         Q.cache#"allFRSTs" = true;
         ); -- TODO possibly: check that what is there is the same as what we have just computed?
     Q.cache#"allFRVTs" = true; -- currently, we have not coded the partial computation of these fans..
@@ -613,7 +612,7 @@ computeFRVTs ReflexivePolytope := Q -> (
 computeFRSTs = method()
 computeFRSTs ReflexivePolytope := Q -> (
     if Q.cache#?"allFRSTs" and Q.cache#"allFRSTs" then return;
-    Ts := findAllFRSTs transpose matrix rays Q;
+    Ts := findAllFRSTs raysMatrix Q;
     Q.cache#"ptriangulations" = Ts;
     Q.cache#"allFRSTs" = true;
     );
@@ -632,7 +631,7 @@ findAllFRVTs ReflexivePolytope := List => Q -> (
 -- findOneFRST Q: one fine regular star triangulation of rays Q (+ the origin), as a list of
 -- maximal cones, each a list of indices into rays Q.
 findOneFRST = method()
-findOneFRST ReflexivePolytope := List => Q -> max oneStarTriangulation transpose matrix rays Q
+findOneFRST ReflexivePolytope := List => Q -> max oneStarTriangulation raysMatrix Q
 
 restrictTriangulation = method()
 restrictTriangulation(ZZ, ReflexivePolytope, List) := List => (d, Q, tri) -> (
