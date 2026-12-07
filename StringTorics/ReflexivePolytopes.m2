@@ -604,7 +604,10 @@ allPointsMatrix ReflexivePolytope := Matrix => Q -> (
 --   "allFRSTs", "allFRVTs": true once the corresponding list is complete.
 -- (Fans on all nonzero lattice points, allPointsMatrix Q, are not computed here yet.)
 sortTriangulations = method()
-sortTriangulations List := List => Ts -> (sort apply(Ts, T -> (max T, T)))/last
+-- faceDataSort (FaceData.m2), not sort: sort is quadratic on (nearly) sorted lists in M2 1.26.11,
+-- and simplicialFans returns its fans sorted (2176 fans: 9.4 s with sort, 0.06 s shuffled first).
+-- TODO: back to sort once sort is fixed in a release.
+sortTriangulations List := List => Ts -> (faceDataSort apply(Ts, T -> (max T, T)))/last
 
 computeFRVTs = method()
 computeFRVTs ReflexivePolytope := Q -> (

@@ -8,7 +8,10 @@
 -- 2-face comes from an FRST iff the cones of height vectors inducing the chosen FRTs have a common
 -- interior point.
 --
--- Step 1 (this file so far): the FRTs of each 2-face.
+-- Height vectors h are indexed by rays Q (the origin is not on any 2-face).  A regular
+-- subdivision is the lower hull of the lifted points (p, h_p).
+--
+-- Steps so far: (1) the FRTs of each 2-face; (2) the inequalities on h for an FRT of a 2-face.
 
 -- twoFaceTriangulations Q
 --   Q: a 4-dimensional ReflexivePolytope.
@@ -51,4 +54,36 @@ planarCoordinates List := Matrix => P -> (
         if rank B == 2 then return B;
         );
     error "planarCoordinates: the points do not span a plane"
+    )
+
+-- twoFaceInequalities(Q, tri)
+--   Q:   a 4-dimensional ReflexivePolytope;
+--   tri: a fine triangulation of the lattice points of a 2-face of Q, as a list of triangles, each
+--        a list of 3 indices into rays Q (e.g. an element of (twoFaceTriangulations Q)#i#1).
+--   Returns an integer matrix M with #rays Q columns, such that a height vector h (indexed by
+--   rays Q) induces tri on the 2-face iff M h > 0 in every row: the secondary cone of tri, lifted
+--   to the heights of all rays.  One row per pair of triangles sharing an edge: if p0, p1 are the
+--   points not on the shared edge and p2, p3 the points on it, the row is the affine dependency
+--   c0 p0 + c1 p1 + c2 p2 + c3 p3 = 0 (c0 + c1 + c2 + c3 = 0) with c0, c1 > 0, and c.h > 0 says that
+--   the lifted edge p2 p3 lies below the lifted segment p0 p1 (the fold is convex).
+--   A single triangle gives the matrix with no rows.
+--   (As in CYTools, Triangulation._2d_frt_cone_ineqs; MacFadden arXiv:2309.10855, Algorithm 1.)
+twoFaceInequalities = method()
+twoFaceInequalities(ReflexivePolytope, List) := Matrix => (Q, tri) -> (
+    R := rays Q;
+    n := #R;
+    rows := for st in subsets(tri, 2) list (
+        (s, t) := toSequence st;
+        e := sort toList(set s * set t);
+        if #e < 2 then continue;
+        p := {first toList(set s - set e), first toList(set t - set e), e#0, e#1};
+        -- the points of a 2-face lie on an affine plane not through the origin, so the linear
+        -- dependencies of the 4 points are their affine dependencies: a 1-dimensional kernel
+        c := flatten entries gens ker transpose matrix apply(p, i -> R#i);
+        if c#0 < 0 then c = - c;
+        v := new MutableList from (n : 0);
+        for k from 0 to 3 do v#(p#k) = c#k;
+        toList v
+        );
+    if #rows == 0 then map(ZZ^0, ZZ^n, 0) else matrix rows
     )

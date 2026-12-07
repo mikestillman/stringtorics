@@ -36,3 +36,43 @@ TEST /// -- test of: twoFaceTriangulations, planarCoordinates (private)
   assert(numRows B == 2 and rank B == 2 and numColumns B == 4)
   assert try (planarCoordinates {{1,0,0},{2,0,0},{3,0,0}}; false) else true -- collinear
 ///
+
+TEST /// -- test of: twoFaceInequalities (private)
+  debug StringTorics -- for twoFaceTriangulations, twoFaceInequalities, raysMatrix
+  -- The CYTools ntfe_frsts example (see the previous test): 4 of the 25 2-faces have 2 or 3 FRTs.
+  Q = reflexivePolytope transpose matrix {{1,-1,-2,1},{1,-1,0,-1},{-1,0,1,1},{-1,2,1,-1},{1,0,0,0},
+      {-1,0,0,0},{0,0,0,1},{0,0,1,0},{0,1,0,0},{0,1,1,-1}};
+  n = #rays Q;
+  TF = twoFaceTriangulations Q;
+  for x in TF do for t in x#1 do (
+      M = twoFaceInequalities(Q, t);
+      assert(ring M === ZZ and numColumns M == n);
+      -- one row per pair of triangles sharing an edge
+      assert(numRows M == #select(subsets(t, 2), st -> #(set st#0 * set st#1) == 2));
+      assert(M * transpose matrix {toList(n : 1)} == 0); -- affine dependencies
+      assert all(positions(entries transpose M, col -> any(col, a -> a != 0)), j -> member(j, x#0));
+      -- the open cone {h : M h > 0} is nonempty (coneInteriorLatticePoint wants A x < 0)
+      assert((coneInteriorLatticePoint(- M))#0 === true);
+      );
+  -- different FRTs of the same face have disjoint open cones
+  for x in TF do for st in subsets(x#1, 2) do (
+      M = twoFaceInequalities(Q, st#0) || twoFaceInequalities(Q, st#1);
+      assert((coneInteriorLatticePoint(- M))#0 === false));
+  assert(numRows twoFaceInequalities(Q, {{0, 1, 7}}) == 0) -- a single triangle
+  -- regularity weights of each FRST (as a triangulation of rays Q and the origin), restricted to
+  -- the rays, satisfy exactly the inequalities of its own restrictions to the 2-faces
+  Q = reflexivePolytope transpose matrix {{-1,0,-1,-1},{-1,0,-1,0},{-1,0,0,-1},{-1,1,-1,2},
+      {1,-1,2,-1},{1,0,-1,1},{1,0,1,-1}};
+  n = #rays Q;
+  A = raysMatrix Q;
+  A0 = A | matrix(ZZ, toList(numRows A : {0}));
+  restrictToFace = (T, pts) -> sort unique for c in max T list (
+      b := sort toList(set c * set pts); if #b == 3 then b else continue);
+  for T in findAllFRSTs Q do (
+      w = regularTriangulationWeights triangulation(A0, apply(max T, c -> append(c, n)));
+      h = transpose matrix {take(w, n)};
+      for x in twoFaceTriangulations Q do for t in x#1 do (
+          M = twoFaceInequalities(Q, t);
+          satisfied = all(flatten entries(M * h), a -> a > 0);
+          assert(satisfied === (t === restrictToFace(T, x#0)))));
+///
