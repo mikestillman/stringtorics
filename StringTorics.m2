@@ -410,6 +410,7 @@ findEquivalence(CalabiYauInToric, CalabiYauInToric) := (X1, X2) -> (
 load (currentFileDirectory | "StringTorics/MyPolyhedra.m2")
 load (currentFileDirectory | "StringTorics/FaceData.m2") -- face data of reflexive polytopes, used by ReflexivePolytopes.m2
 load (currentFileDirectory | "StringTorics/ReflexivePolytopes.m2")
+load (currentFileDirectory | "StringTorics/TwoFaceEquivalence.m2") -- 2-face inequivalent FRSTs (MacFadden arXiv:2309.10855)
 load (currentFileDirectory | "StringTorics/CYPolytopeNew.m2")
 load (currentFileDirectory | "StringTorics/CalabiYauInToric.m2")
 load (currentFileDirectory | "StringTorics/IntersectionNumbers.m2")
@@ -898,6 +899,7 @@ load (currentFileDirectory | "StringTorics/TestInvariants.m2")
 load (currentFileDirectory | "StringTorics/TestTopology.m2")
 load (currentFileDirectory | "StringTorics/TestMyPolyhedra.m2")
 load (currentFileDirectory | "StringTorics/TestFaceData.m2")
+load (currentFileDirectory | "StringTorics/TestTwoFaceEquivalence.m2")
 
 end--
 
