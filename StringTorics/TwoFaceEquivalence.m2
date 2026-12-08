@@ -98,12 +98,16 @@ twoFaceInequalities(ReflexivePolytope, List) := Matrix => (Q, tri) -> (
 --   The lifted points lie on a hyperplane not through the origin, so the lower hull is given by
 --   the facets y of the cone they span with positive last coordinate (rawFourierMotzkin, as in
 --   polarVerticesOrProblem).  If wt is affine on P, the cone is not full dimensional, and P is
---   the only cell.
+--   the only cell.  normaliz computes with 64-bit integers and can miss an overflow, so each y is
+--   checked here, exactly (G y >= 0); an error is given if this fails.
 lowerCells = method()
 lowerCells(List, List) := List => (P, wt) -> (
     G := matrix apply(P, wt, (p, w) -> append(p, w));
     if rank G < numColumns G then return {toList(0 .. #P-1)};
-    Y := entries map(ZZ, rawFourierMotzkin raw(- G)); -- the rows y with G y >= 0
+    Y := map(ZZ, rawFourierMotzkin raw(- G)); -- the rows y with G y >= 0
+    if any(flatten entries(G * transpose Y), a -> a < 0) then
+        error "lowerCells: rawFourierMotzkin gave a wrong answer (integer overflow?)";
+    Y = entries Y;
     rowsG := entries G;
     sort for y in Y list (
         if last y <= 0 then continue;
@@ -138,7 +142,8 @@ frstFromHeights(ReflexivePolytope, List) := Triangulation => (Q, h) -> (
         apply(lowerCells(R_pts, h_pts), c -> pts_c)
         );
     while any(cells, c -> #c > 4) do (
-        w := apply(n, i -> random 1000000);
+        -- small, so that the facet normals in lowerCells stay small
+        w := apply(n, i -> random 1000);
         refined := flatten apply(cells, c -> if #c == 4 then {c} else
             apply(lowerCells(R_c, w_c), d -> c_d));
         if all(refined, c -> #c == 4) then cells = refined; -- otherwise w was not generic: retry
