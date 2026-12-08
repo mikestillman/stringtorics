@@ -11,7 +11,8 @@
 -- Height vectors h are indexed by rays Q (the origin is not on any 2-face).  A regular
 -- subdivision is the lower hull of the lifted points (p, h_p).
 --
--- Steps so far: (1) the FRTs of each 2-face; (2) the inequalities on h for an FRT of a 2-face.
+-- Steps so far: (1) the FRTs of each 2-face; (2) the inequalities on h for an FRT of a 2-face;
+-- (3) the FRST given by a height vector h.
 
 -- twoFaceTriangulations Q
 --   Q: a 4-dimensional ReflexivePolytope.
@@ -86,4 +87,63 @@ twoFaceInequalities(ReflexivePolytope, List) := Matrix => (Q, tri) -> (
         toList v
         );
     if #rows == 0 then map(ZZ^0, ZZ^n, 0) else matrix rows
+    )
+
+-- lowerCells(P, wt)
+--   P:  a list of points in ZZ^4 lying on an affine hyperplane not through the origin, and
+--       affinely spanning it (e.g. the rays of Q on a facet of Q);
+--   wt: a list of integers, one for each point.
+--   Returns the maximal cells of the regular subdivision of P given by the heights wt (the lower
+--   hull of the lifted points (p, wt_p)), each a sorted list of positions in P.
+--   The lifted points lie on a hyperplane not through the origin, so the lower hull is given by
+--   the facets y of the cone they span with positive last coordinate (rawFourierMotzkin, as in
+--   polarVerticesOrProblem).  If wt is affine on P, the cone is not full dimensional, and P is
+--   the only cell.
+lowerCells = method()
+lowerCells(List, List) := List => (P, wt) -> (
+    G := matrix apply(P, wt, (p, w) -> append(p, w));
+    if rank G < numColumns G then return {toList(0 .. #P-1)};
+    Y := entries map(ZZ, rawFourierMotzkin raw(- G)); -- the rows y with G y >= 0
+    rowsG := entries G;
+    sort for y in Y list (
+        if last y <= 0 then continue;
+        positions(rowsG, g -> sum(g, y, times) == 0)
+        )
+    )
+
+-- frstFromHeights(Q, h)
+--   Q: a 4-dimensional ReflexivePolytope;
+--   h: a list of integers, one height for each element of rays Q, in the open cones of
+--      twoFaceInequalities of a fine triangulation of each 2-face (e.g. a solution of the stacked
+--      inequalities, from coneInteriorLatticePoint).
+--   Returns a fine regular star triangulation T of rays Q (+ the origin), as a Triangulation on
+--   raysMatrix Q (as findAllFRSTs Q), whose restriction to each 2-face is the one given by h.
+--   T is the star triangulation given by heights h on rays Q and a very low height at the
+--   origin: its cones are the cones over the cells of the regular subdivisions of the facets of Q
+--   given by h (lowerCells).  Cells that are not simplices are triangulated by generic random
+--   heights w, the same for all cells: so T is the regular triangulation given by h + epsilon w
+--   for epsilon > 0 small, and it restricts to the same triangulations of the 2-faces.  Every
+--   ray lies on a 2-face, where it is a vertex of the triangulation given by h, so T is fine.
+--   Gives an error if T is not fine (h is not in such cones).
+frstFromHeights = method()
+frstFromHeights(ReflexivePolytope, List) := Triangulation => (Q, h) -> (
+    R := rays Q;
+    n := #R;
+    if #h != n then error("frstFromHeights: expected " | n | " heights, one for each ray");
+    -- the facets of Q, with their rays (the lattice points interior to facets are not rays, and
+    -- their indices are >= n)
+    cells := flatten for x in annotatedFaces Q list (
+        if x#0 =!= 3 then continue;
+        pts := select(x#2, i -> i < n);
+        apply(lowerCells(R_pts, h_pts), c -> pts_c)
+        );
+    while any(cells, c -> #c > 4) do (
+        w := apply(n, i -> random 1000000);
+        refined := flatten apply(cells, c -> if #c == 4 then {c} else
+            apply(lowerCells(R_c, w_c), d -> c_d));
+        if all(refined, c -> #c == 4) then cells = refined; -- otherwise w was not generic: retry
+        );
+    T := triangulation(raysMatrix Q, sort apply(cells, sort));
+    if not isFine T then error "frstFromHeights: the heights do not give a fine triangulation";
+    T
     )
