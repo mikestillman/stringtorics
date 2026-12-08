@@ -124,6 +124,7 @@ export {
     "findOneFRST",
     "findAllFRSTs", -- fine regular, point triangulations
     "findAllFRVTs", -- fine regular, but NOT point triangulations. This often crashes using topcom...
+    "findTwoFaceInequivalentFRSTs", -- one FRST per 2-face equivalence class (MacFadden's algorithm)
     -- finding one triangulation
     -- using opt level code to investigate nearby triangulations
     "partitionFRSTsByDFaceEquivalence",
@@ -883,6 +884,7 @@ beginDocumentation()
 load (currentFileDirectory | "StringTorics/Doc.m2")
 load (currentFileDirectory | "StringTorics/DocMyPolyhedra.m2")
 load (currentFileDirectory | "StringTorics/DocCYPolytope.m2")
+load (currentFileDirectory | "StringTorics/DocTwoFaceEquivalence.m2")
 load (currentFileDirectory | "StringTorics/DocCalabiYauInToric.m2")
 load (currentFileDirectory | "StringTorics/DocDatabases.m2")
 load (currentFileDirectory | "StringTorics/DocCI.m2")

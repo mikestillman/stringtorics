@@ -120,3 +120,32 @@ TEST /// -- test of: frstFromHeights, lowerCells (private)
       T);
   assert(#frsts == 30 and #unique apply(frsts, max) == 30)
 ///
+
+TEST /// -- test of: findTwoFaceInequivalentFRSTs
+  debug StringTorics -- for raysMatrix, restrictTriangulation
+  -- The CYTools ntfe_frsts example: 7111 FRSTs, but 30 2-face classes, 12 up to automorphisms
+  -- (as CYTools finds).  All FRSTs are not computed.
+  Q = reflexivePolytope transpose matrix {{1,-1,-2,1},{1,-1,0,-1},{-1,0,1,1},{-1,2,1,-1},{1,0,0,0},
+      {-1,0,0,0},{0,0,0,1},{0,0,1,0},{0,1,0,0},{0,1,1,-1}};
+  Ts = findTwoFaceInequivalentFRSTs Q;
+  assert(#Ts == 30)
+  assert all(Ts, T -> instance(T, Triangulation) and matrix T === raysMatrix Q)
+  assert all(Ts, T -> isFine T and refinesFaceFan T) -- regular: by construction, tested above
+  assert(#unique apply(Ts, T -> restrictTriangulation(2, Q, T)) == 30) -- pairwise inequivalent
+  assert(findTwoFaceInequivalentFRSTs Q === Ts) -- cached
+  Ts2 = findTwoFaceInequivalentFRSTs(Q, Automorphisms => true);
+  assert(#Ts2 == 12 and isSubset(Ts2, Ts))
+  -- compare with all FRSTs, sorted into 2-face classes, on small examples (h11 = 6 with 6 FRSTs, and
+  -- the polytope with 4 FRSTs of the tests above)
+  for V in {
+      {{-1,-1,-1,1},{-1,-1,-1,2},{-1,-1,2,-1},{-1,2,-1,1},{1,-1,2,-2},{1,2,-1,0}},
+      {{-1,0,-1,-1},{-1,0,-1,0},{-1,0,0,-1},{-1,1,-1,2},{1,-1,2,-1},{1,0,-1,1},{1,0,1,-1}}
+      } do (
+      Q = reflexivePolytope V;
+      Ts = findTwoFaceInequivalentFRSTs Q;
+      H = partitionFRSTsByDFaceEquivalence(2, Q, Automorphisms => false);
+      assert(set apply(Ts, T -> restrictTriangulation(2, Q, T)) === set keys H);
+      assert(#Ts == #keys H);
+      assert(#findTwoFaceInequivalentFRSTs(Q, Automorphisms => true) == #keys partitionFRSTsByDFaceEquivalence(2, Q));
+      )
+///

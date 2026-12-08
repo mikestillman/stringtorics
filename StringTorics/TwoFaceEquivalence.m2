@@ -11,8 +11,10 @@
 -- Height vectors h are indexed by rays Q (the origin is not on any 2-face).  A regular
 -- subdivision is the lower hull of the lifted points (p, h_p).
 --
--- Steps so far: (1) the FRTs of each 2-face; (2) the inequalities on h for an FRT of a 2-face;
--- (3) the FRST given by a height vector h.
+-- Pieces: (1) the FRTs of each 2-face (twoFaceTriangulations); (2) the inequalities on h for an
+-- FRT of a 2-face (twoFaceInequalities); (3) the FRST given by a height vector h (frstFromHeights);
+-- (4) a depth first search over the choices of one FRT per 2-face (twoFaceSearch), giving
+-- findTwoFaceInequivalentFRSTs.
 
 -- twoFaceTriangulations Q
 --   Q: a 4-dimensional ReflexivePolytope.
@@ -151,4 +153,78 @@ frstFromHeights(ReflexivePolytope, List) := Triangulation => (Q, h) -> (
     T := triangulation(raysMatrix Q, sort apply(cells, sort));
     if not isFine T then error "frstFromHeights: the heights do not give a fine triangulation";
     T
+    )
+
+-- twoFaceSearch Q
+--   Q: a 4-dimensional ReflexivePolytope.
+--   Returns a list of height vectors h (lists of integers indexed by rays Q), one for each choice
+--   of one FRT per 2-face of Q which comes from an FRST: h is in the open cones of all the chosen
+--   FRTs (twoFaceInequalities).  All FRSTs are not computed.
+--   The 2-faces with one FRT give fixed inequalities.  The other 2-faces are taken one at a time,
+--   in an order in which each shares as many points as possible with the ones before it (so that
+--   infeasible partial choices are found early), and a partial choice is only extended if its
+--   stacked inequalities M h > 0 are feasible (coneInteriorLatticePoint).  The witness h of a
+--   partial choice is kept: if it also satisfies the inequalities of the next FRT, no LP is needed.
+twoFaceSearch = method()
+twoFaceSearch ReflexivePolytope := List => Q -> (
+    n := #rays Q;
+    TF := twoFaceTriangulations Q;
+    -- a point h with M h > 0, or null if there is none
+    feasible := M -> (
+        r := coneInteriorLatticePoint(- M);
+        if r#0 === true then r#1
+        else if r#0 === false then null
+        else error "twoFaceSearch: coneInteriorLatticePoint failed"
+        );
+    M0 := map(ZZ^0, ZZ^n, 0);
+    for x in TF do if #x#1 == 1 then M0 = M0 || twoFaceInequalities(Q, first x#1);
+    h0 := if numRows M0 == 0 then toList(n : 0) else feasible M0;
+    if h0 === null then error "twoFaceSearch: the 2-faces with one FRT already give no FRST";
+    -- the 2-faces with more than one FRT, in adjacency order
+    multi := select(TF, x -> #x#1 > 1);
+    remaining := toList(0 .. #multi - 1);
+    covered := set {};
+    ordered := while #remaining > 0 list (
+        i := first sort(remaining, j -> {- #(covered * set multi#j#0), #multi#j#1, j});
+        remaining = delete(i, remaining);
+        covered = covered + set multi#i#0;
+        multi#i
+        );
+    Ms := apply(ordered, x -> apply(x#1, t -> twoFaceInequalities(Q, t)));
+    -- depth first search, with a stack of (k, M, h): the FRTs of the first k faces are chosen,
+    -- M is their stacked inequalities (with M0), and h a witness
+    found := new MutableList;
+    stack := {(0, M0, h0)};
+    while #stack > 0 do (
+        (k, M, h) := last stack;
+        stack = drop(stack, -1);
+        if k == #Ms then (found#(#found) = h; continue);
+        children := for Mt in Ms#k list (
+            M' := M || Mt;
+            h' := if all(flatten entries(Mt * transpose matrix {h}), a -> a > 0) then h else feasible M';
+            if h' === null then continue;
+            (k + 1, M', h')
+            );
+        stack = stack | reverse children;
+        );
+    toList found
+    )
+
+-- findTwoFaceInequivalentFRSTs Q: one FRST for each 2-face equivalence class (see the doc node).
+-- The list for Automorphisms => false is cached in Q.cache#"twoFaceInequivalentFRSTs".
+findTwoFaceInequivalentFRSTs = method(Options => {Automorphisms => false})
+findTwoFaceInequivalentFRSTs ReflexivePolytope := List => opts -> Q -> (
+    if not Q.cache#?"twoFaceInequivalentFRSTs" then
+        Q.cache#"twoFaceInequivalentFRSTs" = sortTriangulations apply(twoFaceSearch Q, h -> frstFromHeights(Q, h));
+    Ts := Q.cache#"twoFaceInequivalentFRSTs";
+    if not opts.Automorphisms then return Ts;
+    -- one for each orbit: the restrictions to the 2-faces, normalized by the automorphisms
+    gPerms := automorphismsAsPermutations Q;
+    seen := new MutableHashTable;
+    for T in Ts list (
+        key := normalizeByAutomorphisms(gPerms, restrictTriangulation(2, Q, T));
+        if seen#?key then continue;
+        seen#key = true;
+        T
+        )
     )
