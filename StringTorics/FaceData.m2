@@ -17,7 +17,7 @@
 --   reflexiveFaceData V             face data, computing the polar vertices
 --   reflexiveFaceData(V, W)         face data, given both vertex lists (in any order)
 --   reflexiveFaceDataFromPolar W    face data, given the vertices of P* (e.g. a Kreuzer-Skarke entry)
--- and the helpers faceDataSort, faceDataCheckPoints, latticePointsOfReflexive, faceDataLattice.
+-- and the helpers faceDataCheckPoints, latticePointsOfReflexive, faceDataLattice.
 --
 -- Method.  The faces of P are the nonempty intersections of its facets (faceDataLattice); this
 -- costs about (number of faces) * s set intersections.  Since the faces of P* are the facet sets
@@ -75,28 +75,6 @@
 --       each ridge lies in exactly 2 facets).  This fails if a facet of P is missing from W.
 --   (e) the lattice points found by normaliz satisfy the inequalities, and include the vertices.
 
--- faceDataSort(L): sort L, a list of distinct elements.
--- TODO: replace by sort once sort is fixed.  In M2 1.26.11 (and development, 2026-11-29),
--- randomint() always returns 0, as system_randomint (e/interface/random.cpp) calls
--- rawRandomInt((int32_t)~0 >> 1) = rawRandomInt(-1); so the quicksort in d/actors3.d always
--- takes the first element as pivot, and sort is quadratic on (nearly) sorted lists, which is
--- what normaliz and toList of a set of small integers produce: sorting the 24310 lattice
--- points of an 8 dimensional simplex took 95 seconds.  We first shuffle L, by a fixed
--- permutation (from a linear congruential generator, so as not to change the state of random).
-faceDataSort = method()
-faceDataSort List := List => L -> (
-    n := #L;
-    if n < 100 then return sort L;
-    perm := new MutableList from toList(0..n-1);
-    x := 12345;
-    for i from 1 to n-1 do (
-        j := n - i;
-        x = (1103515245 * x + 12345) % 2147483648;
-        k := (x // 16) % (j + 1);
-        (perm#j, perm#k) = (perm#k, perm#j));
-    sort L_(toList perm)
-    )
-
 -- Checks.  The functions faceDataPointsProblem, polarVerticesOrProblem and reflexiveFaceLattice
 -- return a String (saying what is wrong) when a check fails, so that isWellDefined
 -- ReflexivePolytope can report it.  The other functions here give an error instead.
@@ -150,7 +128,7 @@ polarVerticesOrProblem List := V -> (
     R := entries map(ZZ, rawFourierMotzkin raw(- A));
     if any(R, y -> last y <= 0) then return "the origin is not in the interior of the convex hull";
     if any(R, y -> any(drop(y, -1), a -> a % last y != 0)) then return "the convex hull is not reflexive";
-    faceDataSort apply(R, y -> apply(drop(y, -1), a -> a // last y))
+    sort apply(R, y -> apply(drop(y, -1), a -> a // last y))
     )
 polarVerticesOfReflexive = method()
 polarVerticesOfReflexive List := List => V -> (
@@ -312,7 +290,7 @@ reflexiveFaceData HashTable := HashTable => L -> (
     -- check (e), for P
     if any(WL, row -> any(row, a -> a < -1)) or #select(LP, p -> vertexPos#?p) != r then
         error "reflexiveFaceData: the lattice points found are not consistent with the vertices";
-    order := apply(faceDataSort apply(#LP, j ->
+    order := apply(sort apply(#LP, j ->
             {if vertexPos#?(LP#j) then {-1, vertexPos#(LP#j)} else {lpDim#j, LP#j}, j}), last);
     LP = LP_order; lpFacets = lpFacets_order; lpDim = lpDim_order;
     lpFace := apply(lpFacets, faceOfFacetSet);
@@ -324,7 +302,7 @@ reflexiveFaceData HashTable := HashTable => L -> (
     -- function, as Set * Set is done by the interpreter.)
     pointsOn := S -> if #S == 0 then toList(0..#LP-1) else (
         sets := apply(S, k -> pointsOnFacet#k);
-        faceDataSort toList fold(sets_(apply(sort apply(#S, i -> {#sets#i, i}), last)), (a,b) -> a * b));
+        sort toList fold(sets_(sort(toList(0..#S-1), i -> #sets#i)), (a,b) -> a * b));
     interiorCount := tally lpFace; -- face => number of lattice points in its relative interior
     -- lattice points of P*, and for each, the set of facets of P* containing it, which is
     -- a set of vertex indices of P; m is in the relative interior of the dual face of f
@@ -336,7 +314,7 @@ reflexiveFaceData HashTable := HashTable => L -> (
     if any(LV, row -> any(row, a -> a < -1)) or #select(LPM, m -> polarPos#?m) != s then
         error "reflexiveFaceData: the lattice points of the polar found are not consistent with the polar vertices";
     dualInteriorCount := tally apply(LV, row -> positions(row, a -> a == -1));
-    annotated := faceDataSort for fS in faces list (
+    annotated := sort for fS in faces list (
         (f, S) := fS;
         {dimOfFacetSet S, f,
          pointsOn S,
@@ -427,7 +405,7 @@ latticePolytopeSlackData(List, List, List, String) := HashTable => (V, U, b, fcn
     -- the base: affinely independent vertices, preferring small classes
     Vh := apply(V, v -> append(v, 1));
     base := {};
-    for i in apply(sort apply(r, i -> {#classOf#i, i}), last) do (
+    for i in sort(toList(0..r-1), i -> #classOf#i) do (
         if #base == d+1 then break;
         if rank matrix append(Vh_base, Vh#i) > #base then base = append(base, i));
     if #base != d+1 then error(fcn, ": the vertices are not full dimensional");

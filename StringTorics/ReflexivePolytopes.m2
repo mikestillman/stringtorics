@@ -166,7 +166,7 @@ reflexivePolytope KSEntry := ReflexivePolytope => opts -> tope -> (
     -- KSEntry is a Kreuzer-Skarke polytope entry, returned from
     --   ReflexivePolytopesDB functions.  Its columns are the vertices of the polar of
     --   the reflexive polytope we want (sorted here).
-    W := faceDataSort entries transpose matrix tope;
+    W := sort entries transpose matrix tope;
     V := polarVerticesOfReflexive W;
     newReflexivePolytope(V, W, label tope)
     )
@@ -518,8 +518,7 @@ computeAutomorphismMatrices ReflexivePolytope := opts -> Q -> (
         "; use automorphismGroupGenerators and automorphismGroupOrder, or a larger Limit (e.g. Limit => infinity)");
     if not Q.cache#?"automorphisms" then (
         if H === null then H = automorphismData Q;
-        -- (faceDataSort: sort is quadratic on nearly sorted lists, see FaceData.m2)
-        Q.cache#"automorphisms" = faceDataSort apply(allAutomorphisms H, g -> entries first automorphismMatrix(H, g));
+        Q.cache#"automorphisms" = sort apply(allAutomorphisms H, g -> entries first automorphismMatrix(H, g));
         );
     )
 
@@ -604,10 +603,7 @@ allPointsMatrix ReflexivePolytope := Matrix => Q -> (
 --   "allFRSTs", "allFRVTs": true once the corresponding list is complete.
 -- (Fans on all nonzero lattice points, allPointsMatrix Q, are not computed here yet.)
 sortTriangulations = method()
--- faceDataSort (FaceData.m2), not sort: sort is quadratic on (nearly) sorted lists in M2 1.26.11,
--- and simplicialFans returns its fans sorted (2176 fans: 9.4 s with sort, 0.06 s shuffled first).
--- TODO: back to sort once sort is fixed in a release.
-sortTriangulations List := List => Ts -> (faceDataSort apply(Ts, T -> (max T, T)))/last
+sortTriangulations List := List => Ts -> sort(Ts, max)
 
 computeFRVTs = method()
 computeFRVTs ReflexivePolytope := Q -> (
