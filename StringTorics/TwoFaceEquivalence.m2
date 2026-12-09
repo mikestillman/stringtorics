@@ -104,16 +104,17 @@ twoFaceInequalities(ReflexivePolytope, List) := Matrix => (Q, tri) -> (
 --   checked here, exactly (G y >= 0); an error is given if this fails.
 lowerCells = method()
 lowerCells(List, List) := List => (P, wt) -> (
+    if #P == 4 then return {{0, 1, 2, 3}}; -- a simplex (P spans a 3-dimensional affine space)
     G := matrix apply(P, wt, (p, w) -> append(p, w));
     if rank G < numColumns G then return {toList(0 .. #P-1)};
     Y := map(ZZ, rawFourierMotzkin raw(- G)); -- the rows y with G y >= 0
-    if any(flatten entries(G * transpose Y), a -> a < 0) then
+    Z := entries(Y * transpose G); -- Z#k#i = <y_k, (p_i, wt_i)>
+    if any(Z, z -> any(z, a -> a < 0)) then
         error "lowerCells: rawFourierMotzkin gave a wrong answer (integer overflow?)";
-    Y = entries Y;
-    rowsG := entries G;
-    sort for y in Y list (
-        if last y <= 0 then continue;
-        positions(rowsG, g -> sum(g, y, times) == 0)
+    lastY := flatten entries Y_{numColumns Y - 1};
+    sort for k to #Z - 1 list (
+        if lastY#k <= 0 then continue;
+        positions(Z#k, a -> a == 0)
         )
     )
 
