@@ -396,7 +396,7 @@ TEST ///
 
   assert(flipCandidates tri == flipCandidates(Amat, max tri))
   for x in flipCandidates tri list bistellarFlip(tri, x)
-  neighbors tri
+  flipNeighbors tri
   
   generateTriangulations tri
   allTriangulations(Amat, RegularOnly => false, ConnectedToRegular => false, Fine => false)

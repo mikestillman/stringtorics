@@ -676,18 +676,18 @@ reflexiveToSimplicialToricVarietyCleanDegrees Polyhedron := Sequence => opts -> 
 -- indices into LP; the origin is not included).
 -- regularStarTriangulation(maxdim, P2): the same, using only the lattice points on faces of
 -- P2 of dimension <= maxdim.
--- Both use oneStarTriangulation (Triangulations).
+-- Both use oneStarFan (Triangulations).
 -- TODO: return a Triangulation object?  findOneFRST is the version for ReflexivePolytope.
 regularStarTriangulation = method()
 regularStarTriangulation Polyhedron := (P2) -> (
     LP := select(latticePointList P2, lp -> any(lp, a -> a != 0));
-    (LP, max oneStarTriangulation transpose matrix LP)
+    (LP, max oneStarFan transpose matrix LP)
     )
 
 regularStarTriangulation(ZZ,Polyhedron) := (maxdim, P2) -> (
     LP := select(latticePointList P2, lp -> dim(P2, minimalFace(P2, lp)) <= maxdim);
     LP = select(LP, lp -> any(lp, a -> a != 0));
-    (LP, max oneStarTriangulation transpose matrix LP)
+    (LP, max oneStarFan transpose matrix LP)
     )
 
 
@@ -761,7 +761,7 @@ exampleP111122'44 = () -> (value /// () -> (
  -- findAllFRSTs A: the fine regular star triangulations of the columns of A + origin, as fans
  -- on the columns of A: Triangulation objects on A (maximal cones = lists of column indices; the
  -- origin is not included).
- findAllFRSTs Matrix := List => (A) -> starTriangulations A
+ findAllFRSTs Matrix := List => (A) -> starFans A
 
 -- findAllSimplicialFans A: all simplicial fans (triangulations of the vector
 -- configuration given by the columns of A), as lists of maximal cones (lists of

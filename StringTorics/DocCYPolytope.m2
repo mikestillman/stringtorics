@@ -1098,7 +1098,7 @@ doc ///
       together with the origin, which are star at the origin (every maximal simplex contains
       it).  Each is given as the fan of cones over the boundary simplices: a Triangulation
       on $A$ whose maximal cones are lists of column indices (the origin does not appear).
-      This is @TO "Triangulations::starTriangulations"@.
+      This is @TO "Triangulations::starFans"@.
 
       Given a reflexive polytope $Q$, the points are the rays of $Q$ (the nonzero lattice
       points not interior to facets), in the order of @TT "rays Q"@, so each maximal cone
@@ -1223,7 +1223,7 @@ doc ///
       assert(triangulation X === T)
       hh^(1,1) X
     Text
-      The computation uses @TO "Triangulations::oneStarTriangulation"@, which is fast even
+      The computation uses @TO "Triangulations::oneStarFan"@, which is fast even
       for large polytopes (one to two seconds at $h^{1,1} = 491$, with about 500 rays).  The
       answer is not cached in $Q$; all triangulations of $Q$ made by this package share one
       matrix (with its cached data), kept in $Q$.  To find all such triangulations, see
