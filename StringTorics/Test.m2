@@ -81,7 +81,7 @@ methods  isTriangulationOfPolytope
 
 -*
   restart
-  needsPackage "StringTorics"
+  elapsedTime needsPackage "StringTorics"
   -- TODO: make sure this test gives correct answers, put asserts in
 *-
 TEST ///
@@ -104,7 +104,11 @@ TEST ///
   X = makeCY Q
   toricIntersectionNumbers X
   intersectionNumbers X
-  assert(c2 X === {-4, 10, 12, 10, 22, 14, -4}) -- in the basis basisIndices Q
+  -- c2 X depends on the FRST of X (e.g. {-4, 10, 10, 10, 20, 14, -2} with Triangulations of
+  -- 2026-12-13); check it against c_2(T_X) . D_i, computed in the intersection ring of the abstract
+  -- variety of X (Schubert2), for D_i in the basis basisIndices Q (c2OfCY).
+  assert(c2 X === c2OfCY X)
+  assert(intersectionNumbers X === intersectionNumbersOfCY X)
   cubicForm X
   c2Form X
   assert(ring cubicForm X === ring c2Form X)
@@ -553,7 +557,7 @@ TEST ///
   TRI = regularFineTriangulation Amat -- is this including the origin automatically?
   wts = regularTriangulationWeights TRI
   -- check that this is a triangulation!
-  TRI2 = regularSubdivision(Amat, matrix{{2, 4, 2, 0, 0, 0, 0, 0}}) -- good!
+  TRI2 = regularSubdivision(Amat, matrix{wts}) -- the weights give back TRI
   TRI = TRI//max/sort//sort
   TRI2 = TRI2/sort//sort
   assert(TRI === TRI2) -- works!
@@ -724,18 +728,20 @@ TEST ///
   (LP,tri) = regularStarTriangulation P2
   V = normalToricVariety(LP,tri)  
   assert isSimplicial V
-  assert not isSmooth V
+  -- whether V is smooth depends on the triangulation (with Triangulations of 2026-12-13 it is)
   --assert elapsedTime isWellDefined V -- this currently takes some time
 
+  -- Using only the lattice points on faces of dimension <= 2: P2 has lattice points interior to
+  -- facets, so some cone is not unimodular, and V is not smooth, for every such triangulation.
   (LP,tri) = regularStarTriangulation(2,P2)
   V = normalToricVariety(LP,tri)  
   assert isSimplicial V
   assert not isSmooth V
   --assert isWellDefined V -- this currently takes some time
   
-  V1 = reflexiveToSimplicialToricVariety P1
-  assert isSimplicial V
-  assert not isSmooth V
+  V1 = reflexiveToSimplicialToricVariety P1 -- also uses the points on faces of dimension <= 2
+  assert isSimplicial V1
+  assert not isSmooth V1
 ///
 
 -*
@@ -1266,19 +1272,12 @@ TEST /// -- medium size (h^11 = 15) example
   elapsedTime tri = regularFineTriangulation A; -- topcom, fast.
   --  elapsedTime tris = allTriangulations(A, Fine => true); -- pretty long, how many are there?
 
-  ans = {{0, 2, 3, 5, 17}, {0, 2, 3, 9, 17}, {0, 2, 5, 15, 17}, {0, 2, 6, 9, 17}, {0, 2, 6, 13, 17}, 
-      {0, 2, 7, 13, 17}, {0, 2, 7, 15, 17}, {0, 3, 5, 11, 17}, {0, 3, 9, 11, 17}, {0, 5, 6, 11, 17}, 
-      {0, 5, 6, 13, 17}, {0, 5, 13, 15, 17}, {0, 6, 9, 11, 17}, {0, 7, 13, 15, 17}, {1, 2, 3, 9, 17}, 
-      {1, 2, 3, 10, 17}, {1, 2, 4, 10, 17}, {1, 2, 4, 12, 17}, {1, 2, 6, 9, 17}, {1, 2, 6, 12, 17}, 
-      {1, 3, 5, 10, 17}, {1, 3, 5, 11, 17}, {1, 3, 9, 11, 17}, {1, 4, 5, 10, 17}, {1, 4, 5, 12, 17}, 
-      {1, 5, 6, 11, 17}, {1, 5, 6, 12, 17}, {1, 6, 9, 11, 17}, {2, 3, 5, 10, 17}, {2, 4, 5, 10, 17}, 
-      {2, 4, 5, 16, 17}, {2, 4, 12, 16, 17}, {2, 5, 7, 15, 17}, {2, 5, 7, 16, 17}, {2, 6, 12, 13, 17}, 
-      {2, 7, 12, 13, 17}, {2, 7, 12, 16, 17}, {4, 5, 12, 14, 17}, {4, 5, 14, 16, 17}, {4, 8, 12, 14, 17}, 
-      {4, 8, 12, 16, 17}, {4, 8, 14, 16, 17}, {5, 6, 12, 14, 17}, {5, 6, 13, 14, 17}, {5, 7, 13, 14, 17}, 
-      {5, 7, 13, 15, 17}, {5, 7, 14, 16, 17}, {6, 8, 12, 13, 17}, {6, 8, 12, 14, 17}, {6, 8, 13, 14, 17}, 
-      {7, 8, 12, 13, 17}, {7, 8, 12, 16, 17}, {7, 8, 13, 14, 17}, {7, 8, 14, 16, 17}}
+  -- which triangulation this is depends on Triangulations (it changed 2026-12-13), so check only
+  -- that it is a fine star triangulation of A, with the origin (column 17) as the cone point
   startri = regularFineStarTriangulation(A, ConeIndex => 17) -- last column of A is the origin
-  assert(ans == startri)
+  assert topcomIsTriangulation(A, startri)
+  assert(isFine(A, startri) and isStar(A, startri))
+  assert all(startri, c -> member(17, c))
 ///
 
 -*

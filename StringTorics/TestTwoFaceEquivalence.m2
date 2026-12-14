@@ -77,16 +77,8 @@ TEST /// -- test of: twoFaceInequalities (private)
           assert(satisfied === (t === restrictToFace(T, x#0)))));
 ///
 
-TEST /// -- test of: frstFromHeights, lowerCells (private)
-  debug StringTorics -- for lowerCells, frstFromHeights, twoFaceTriangulations, twoFaceInequalities, raysMatrix
-  -- lowerCells: the vertices of a cube, on the hyperplane x_4 = 1
-  P = apply(subsets 3 / (s -> apply(3, i -> if member(i, s) then 1 else 0)), p -> append(p, 1));
-  assert(lowerCells(P, toList(8 : 0)) === {toList(0..7)}) -- constant heights: one cell
-  assert(lowerCells(P, apply(P, p -> 2*p#0 - p#1 + 5)) === {toList(0..7)}) -- affine heights
-  C = lowerCells(P, apply(P, p -> p#0 * p#1)); -- cut by the plane x_0 = x_1: two prisms
-  assert(#C == 2 and all(C, c -> #c == 6))
-  C = lowerCells(P, {0, 3, 5, 1, 7, 2, 4, 13}); -- generic: 5 tetrahedra
-  assert(#C == 5 and all(C, c -> #c == 4) and sort unique flatten C == toList(0..7))
+TEST /// -- test of: frstFromHeights (private)
+  debug StringTorics -- for frstFromHeights, twoFaceTriangulations, twoFaceInequalities, raysMatrix
   -- round trip: the regularity weights of each FRST give back that FRST
   restrictToFace = (T, pts) -> sort unique for c in max T list (
       b := sort toList(set c * set pts); if #b == 3 then b else continue);
@@ -103,7 +95,7 @@ TEST /// -- test of: frstFromHeights, lowerCells (private)
   -- The CYTools ntfe_frsts example: for each of the 36 choices of one FRT per 2-face whose cones
   -- meet (30 of them, as CYTools finds), heights from coneInteriorLatticePoint give an FRST with
   -- the chosen restrictions.  Most of these heights give some non-simplicial cells, so the
-  -- refinement by random heights is used.  (All 7111 FRSTs are not computed.)
+  -- tie-break refinement is used.  (All 7111 FRSTs are not computed.)
   Q = reflexivePolytope transpose matrix {{1,-1,-2,1},{1,-1,0,-1},{-1,0,1,1},{-1,2,1,-1},{1,0,0,0},
       {-1,0,0,0},{0,0,0,1},{0,0,1,0},{0,1,0,0},{0,1,1,-1}};
   TF = twoFaceTriangulations Q;

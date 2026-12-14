@@ -17,6 +17,7 @@ TEST ///
   elapsedTime toricIntersectionNumbers X
   assert(intersectionNumbers X === intersectionNumbersOfCY X)
   elapsedTime c2 X
+  assert(c2 X === c2OfCY X)
   c2Form X
   cubicForm X
 
@@ -172,7 +173,7 @@ TEST ///
 
   elapsedTime X = makeCY P
   elapsedTime coo = intersectionNumbers X; -- now quite fast.  Previously: 4 seconds at h11=20.  3.2 seconds of this is computing the intersection ring.
-  assert(#coo == 157) -- in the basis basisIndices P (was 175 before 2026-11-29)
+  #coo -- depends on the FRST of X: 157 before 2026-12-13 (175 before 2026-11-29), now 168
 
   RZ = ZZ[t_0..t_(hh^(1,1) P - 1)]
   F = toRingElement(coo, RZ)

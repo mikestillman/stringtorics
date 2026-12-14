@@ -27,6 +27,7 @@ doc ///
       @UL {
           TO (cubicForm, CalabiYauInToric),
           TO (c2, CalabiYauInToric),
+          TO (c2OfCY, CalabiYauInToric),
           TO (c2Form, CalabiYauInToric)
       }@
     Text
@@ -256,6 +257,55 @@ doc ///
       intersectionNumbersOfCY X
   SeeAlso
     intersectionNumbers
+///
+
+doc ///
+  Key
+    c2OfCY
+    (c2OfCY, CalabiYauInToric)
+    (c2OfCY, NormalToricVariety, List)
+    (c2OfCY, AbstractVariety, List)
+  Headline
+    the second Chern class via the abstract intersection ring (alternate method)
+  Usage
+    L = c2OfCY X
+    L = c2OfCY(V, basisIndices)
+    L = c2OfCY(Xa, basisIndices)
+  Inputs
+    X:CalabiYauInToric
+    V:NormalToricVariety
+      a simplicial toric variety; the Calabi-Yau is an anticanonical hypersurface in it
+    Xa:AbstractVariety
+      the abstract variety (from {\tt Schubert2}) of a hypersurface in a toric variety,
+      e.g. @TO (abstractVariety, CalabiYauInToric)@
+    basisIndices:List
+      of integers, indices of toric divisors $D_i$ (in the order of the rays)
+  Outputs
+    L:List
+      of the integers $c_2(X) \cdot D_i$, for $i$ in {\tt basisIndices}
+  Description
+    Text
+      An alternate, slower method for computing the second Chern class of $X$, as the integrals
+      of $c_2(T_X) D_i$ over $X$, computed in the intersection ring of the abstract variety
+      of $X$ from {\tt Schubert2}.  It does not share code with
+      @TO (c2, CalabiYauInToric)@, so it is useful as a check on it, as
+      @TO (intersectionNumbersOfCY, CalabiYauInToric)@ is for the intersection numbers.
+    Example
+      Q = reflexivePolytope(
+          {{-1,-1,-1,-1},{-1,-1,-1,0},{-1,-1,0,2},
+           {-1,0,-1,-1},{0,-1,-1,-1},{1,-1,0,-1},{1,2,2,2}},
+          ID => 7)
+      X = makeCY Q
+      c2 X
+      c2OfCY X
+      assert(c2 X === c2OfCY X)
+  Caveat
+    Computing the intersection ring of the ambient toric variety is slow when $h^{1,1}$ is
+    large.  Only favorable polytopes are handled: the
+    basis indices must be integers.
+  SeeAlso
+    (c2, CalabiYauInToric)
+    (intersectionNumbersOfCY, CalabiYauInToric)
 ///
 
 doc ///

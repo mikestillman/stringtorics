@@ -329,6 +329,24 @@ intersectionNumbersOfCY CalabiYauInToric := X -> (
 
 -- end of intersectionNumbersOfCY, alternate slower method for
 -- computing intersection numbers of a CY 3-fold.
+
+-- c2OfCY: the same check for c2: the numbers c_2(T_X) . D_i, for i in basisIndices, computed in
+-- the intersection ring of the abstract variety (Schubert2) of the CY hypersurface X in V.
+-- Independent of computeC2 (which uses c_2(X) . D_a = sum_{i<j} D_a D_i D_j).  Slow for large
+-- h11 (the intersection ring of V).  Only for basis indices that are integers (favorable case).
+c2OfCY = method()
+c2OfCY(AbstractVariety, List) := List => (Xa, basisIndices) -> (
+    if not all(basisIndices, i -> instance(i, ZZ)) then
+        error "c2OfCY: expected the basis indices to be integers (non-favorable divisors are not handled)";
+    IX := intersectionRing Xa;
+    c := chern(2, tangentBundle Xa);
+    apply(basisIndices, i -> lift(integral(c * IX_i), ZZ))
+    )
+c2OfCY(NormalToricVariety, List) := List => (V, basisIndices) -> (
+    X := completeIntersection(V, {-toricDivisor V});
+    c2OfCY(abstractVariety(X, base()), basisIndices)
+    )
+c2OfCY CalabiYauInToric := List => X -> c2OfCY(abstractVariety X, basisIndices X)
 ------------------------------------------
     
 

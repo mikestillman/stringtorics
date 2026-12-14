@@ -157,7 +157,6 @@ export {
     -- older triangulation code (still useful?) 
     "Origin",
     "pointConfiguration",
-    "regularStarTriangulation",
     "reflexiveToSimplicialToricVariety",
     "reflexiveToSimplicialToricVarietyCleanDegrees",
     "allZeros",
@@ -176,6 +175,7 @@ export {
     "cubicForm",
     "c2Form",
     "intersectionNumbersOfCY", -- possibly not for export
+    "c2OfCY", -- possibly not for export
 
     -- Cones of curves
     "toricMoriCone",
@@ -678,7 +678,7 @@ reflexiveToSimplicialToricVarietyCleanDegrees Polyhedron := Sequence => opts -> 
 -- P2 of dimension <= maxdim.
 -- Both use oneStarFan (Triangulations).
 -- TODO: return a Triangulation object?  findOneFRST is the version for ReflexivePolytope.
-regularStarTriangulation = method()
+-- regularStarTriangulation is the Triangulations function (a method function): these are more methods for it.
 regularStarTriangulation Polyhedron := (P2) -> (
     LP := select(latticePointList P2, lp -> any(lp, a -> a != 0));
     (LP, max oneStarFan transpose matrix LP)

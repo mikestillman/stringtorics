@@ -91,33 +91,6 @@ twoFaceInequalities(ReflexivePolytope, List) := Matrix => (Q, tri) -> (
     if #rows == 0 then map(ZZ^0, ZZ^n, 0) else matrix rows
     )
 
--- lowerCells(P, wt)
---   P:  a list of points in ZZ^4 lying on an affine hyperplane not through the origin, and
---       affinely spanning it (e.g. the rays of Q on a facet of Q);
---   wt: a list of integers, one for each point.
---   Returns the maximal cells of the regular subdivision of P given by the heights wt (the lower
---   hull of the lifted points (p, wt_p)), each a sorted list of positions in P.
---   The lifted points lie on a hyperplane not through the origin, so the lower hull is given by
---   the facets y of the cone they span with positive last coordinate (rawFourierMotzkin, as in
---   polarVerticesOrProblem).  If wt is affine on P, the cone is not full dimensional, and P is
---   the only cell.  normaliz computes with 64-bit integers and can miss an overflow, so each y is
---   checked here, exactly (G y >= 0); an error is given if this fails.
-lowerCells = method()
-lowerCells(List, List) := List => (P, wt) -> (
-    if #P == 4 then return {{0, 1, 2, 3}}; -- a simplex (P spans a 3-dimensional affine space)
-    G := matrix apply(P, wt, (p, w) -> append(p, w));
-    if rank G < numColumns G then return {toList(0 .. #P-1)};
-    Y := map(ZZ, rawFourierMotzkin raw(- G)); -- the rows y with G y >= 0
-    Z := entries(Y * transpose G); -- Z#k#i = <y_k, (p_i, wt_i)>
-    if any(Z, z -> any(z, a -> a < 0)) then
-        error "lowerCells: rawFourierMotzkin gave a wrong answer (integer overflow?)";
-    lastY := flatten entries Y_{numColumns Y - 1};
-    sort for k to #Z - 1 list (
-        if lastY#k <= 0 then continue;
-        positions(Z#k, a -> a == 0)
-        )
-    )
-
 -- frstFromHeights(Q, h)
 --   Q: a 4-dimensional ReflexivePolytope;
 --   h: a list of integers, one height for each element of rays Q, in the open cones of
@@ -125,34 +98,19 @@ lowerCells(List, List) := List => (P, wt) -> (
 --      inequalities, from coneInteriorLatticePoint).
 --   Returns a fine regular star triangulation T of rays Q (+ the origin), as a Triangulation on
 --   raysMatrix Q (as findAllFRSTs Q), whose restriction to each 2-face is the one given by h.
---   T is the star triangulation given by heights h on rays Q and a very low height at the
---   origin: its cones are the cones over the cells of the regular subdivisions of the facets of Q
---   given by h (lowerCells).  Cells that are not simplices are triangulated by generic random
---   heights w, the same for all cells: so T is the regular triangulation given by h + epsilon w
---   for epsilon > 0 small, and it restricts to the same triangulations of the 2-faces.  Every
---   ray lies on a 2-face, where it is a vertex of the triangulation given by h, so T is fine.
---   Gives an error if T is not fine (h is not in such cones).
+--   T is regularStarFan(raysMatrix Q, h) (Triangulations, computed in the engine): the cones
+--   over the cells of the regular subdivisions of the facets of Q given by h, where cells that
+--   are not simplices are refined by a deterministic tie-break (by column index), i.e. by heights
+--   h + epsilon w for a fixed w and epsilon > 0 small.  So T restricts to the same triangulations
+--   of the 2-faces as h.  Every ray lies on a 2-face, where it is a vertex of the triangulation
+--   given by h, so T is fine.  Gives an error if T is not fine (h is not in such cones).
 frstFromHeights = method()
 frstFromHeights(ReflexivePolytope, List) := Triangulation => (Q, h) -> (
-    R := rays Q;
-    n := #R;
+    n := #rays Q;
     if #h != n then error("frstFromHeights: expected " | n | " heights, one for each ray");
-    -- the facets of Q, with their rays (the lattice points interior to facets are not rays, and
-    -- their indices are >= n)
-    cells := flatten for x in annotatedFaces Q list (
-        if x#0 =!= 3 then continue;
-        pts := select(x#2, i -> i < n);
-        apply(lowerCells(R_pts, h_pts), c -> pts_c)
-        );
-    while any(cells, c -> #c > 4) do (
-        -- small, so that the facet normals in lowerCells stay small
-        w := apply(n, i -> random 1000);
-        refined := flatten apply(cells, c -> if #c == 4 then {c} else
-            apply(lowerCells(R_c, w_c), d -> c_d));
-        if all(refined, c -> #c == 4) then cells = refined; -- otherwise w was not generic: retry
-        );
-    T := triangulation(raysMatrix Q, sort apply(cells, sort));
-    if not isFine T then error "frstFromHeights: the heights do not give a fine triangulation";
+    T := regularStarFan(raysMatrix Q, h);
+    if T === null or not isFine T then
+        error "frstFromHeights: the heights do not give a fine triangulation";
     T
     )
 
