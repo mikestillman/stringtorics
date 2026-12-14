@@ -122,22 +122,30 @@ frstFromHeights(ReflexivePolytope, List) := Triangulation => (Q, h) -> (
 --   The 2-faces with one FRT give fixed inequalities.  The other 2-faces are taken one at a time,
 --   in an order in which each shares as many points as possible with the ones before it (so that
 --   infeasible partial choices are found early), and a partial choice is only extended if its
---   stacked inequalities M h > 0 are feasible (coneInteriorLatticePoint).  The witness h of a
---   partial choice is kept: if it also satisfies the inequalities of the next FRT, no LP is needed.
+--   stacked inequalities M h > 0 are feasible.  One live LP (Triangulations' coneLP) holds the
+--   inequalities of the current path of the search: a child adds the rows of its FRT, and they are
+--   deleted on return; each interiorPoint starts from the previous solution.  Its answers are exact
+--   (an integer witness, or an exact certificate that there is none).  The witness h of a partial
+--   choice is kept: if it also satisfies the inequalities of the next FRT, no LP is needed.
+--   With debugLevel > 0, prints the number of LPs solved, how many were infeasible, and their times.
 twoFaceSearch = method()
 twoFaceSearch ReflexivePolytope := List => Q -> (
     n := #rays Q;
     TF := twoFaceTriangulations Q;
-    -- a point h with M h > 0, or null if there is none
-    feasible := M -> (
-        r := coneInteriorLatticePoint(- M);
-        if r#0 === true then r#1
-        else if r#0 === false then null
-        else error "twoFaceSearch: coneInteriorLatticePoint failed"
+    nLP := 0; nEmpty := 0; tFeas := 0.; tEmpty := 0.; -- statistics, for debugLevel > 0
+    C := coneLP n;
+    -- a point h with z . h > 0 for every row z of C, or null if there is none
+    feasible := () -> (
+        nLP = nLP + 1;
+        (t, r) := if debugLevel > 0 then toSequence elapsedTiming interiorPoint C else (0., interiorPoint C);
+        if r#0 === true then (tFeas = tFeas + t; r#1)
+        else if r#0 === false then (nEmpty = nEmpty + 1; tEmpty = tEmpty + t; null)
+        else error "twoFaceSearch: interiorPoint (coneLP) failed"
         );
     M0 := map(ZZ^0, ZZ^n, 0);
     for x in TF do if #x#1 == 1 then M0 = M0 || twoFaceInequalities(Q, first x#1);
-    h0 := if numRows M0 == 0 then toList(n : 0) else feasible M0;
+    if numRows M0 > 0 then addRows(C, M0);
+    h0 := if numRows M0 == 0 then toList(n : 0) else feasible();
     if h0 === null then error "twoFaceSearch: the 2-faces with one FRT already give no FRST";
     -- the 2-faces with more than one FRT, in adjacency order
     multi := select(TF, x -> #x#1 > 1);
@@ -150,22 +158,22 @@ twoFaceSearch ReflexivePolytope := List => Q -> (
         multi#i
         );
     Ms := apply(ordered, x -> apply(x#1, t -> twoFaceInequalities(Q, t)));
-    -- depth first search, with a stack of (k, M, h): the FRTs of the first k faces are chosen,
-    -- M is their stacked inequalities (with M0), and h a witness
+    -- depth first search: search(k, h) is called when the FRTs of the first k faces are chosen,
+    -- their rows are in C, and h is a witness
     found := new MutableList;
-    stack := {(0, M0, h0)};
-    while #stack > 0 do (
-        (k, M, h) := last stack;
-        stack = drop(stack, -1);
-        if k == #Ms then (found#(#found) = h; continue);
-        children := for Mt in Ms#k list (
-            M' := M || Mt;
-            h' := if all(flatten entries(Mt * transpose matrix {h}), a -> a > 0) then h else feasible M';
-            if h' === null then continue;
-            (k + 1, M', h')
-            );
-        stack = stack | reverse children;
+    search := (k, h) -> (
+        if k == #Ms then (found#(#found) = h; return);
+        for Mt in Ms#k do (
+            ids := addRows(C, Mt); -- even if h satisfies Mt: the subtree needs these rows
+            h' := if all(flatten entries(Mt * transpose matrix {h}), a -> a > 0) then h else feasible();
+            if h' =!= null then search(k + 1, h');
+            deleteRows(C, ids)
+            )
         );
+    search(0, h0);
+    if debugLevel > 0 then printerr("twoFaceSearch: " | #found | " classes; " | nLP | " LPs, "
+        | nEmpty | " of them infeasible; LP time: feasible " | toString tFeas | " s, infeasible "
+        | toString tEmpty | " s");
     toList found
     )
 
