@@ -133,7 +133,7 @@ rays GVTable := {} >> opts -> GVT -> (
 
 gvInvariants(NormalToricVariety, List) := GVTable => opts -> (V, basisIndices) -> (
     -- TODO: check favorability??
-    intersectionnums := for t in intersectionNumbersOfCY(V, basisIndices) list append(t#0, t#1);
+    intersectionnums := for t in schubert2IntersectionNumbers(V, basisIndices) list append(t#0, t#1);
     mori := if opts.Mori =!= null then 
                 opts.Mori 
             else 

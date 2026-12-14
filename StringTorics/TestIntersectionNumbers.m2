@@ -15,14 +15,14 @@ TEST ///
   elapsedTime intersectionNumbers X
   toRingElement(oo, picardRing X)
   elapsedTime toricIntersectionNumbers X
-  assert(intersectionNumbers X === intersectionNumbersOfCY X)
+  assert(intersectionNumbers X === intersectionNumbers(X, Strategy => "Schubert2"))
   elapsedTime c2 X
-  assert(c2 X === c2OfCY X)
+  assert(c2 X === c2(X, Strategy => "Schubert2"))
   c2Form X
   cubicForm X
 
   elapsedTime intersectionNumbers X
-  elapsedTime intersectionNumbersOfCY X
+  elapsedTime intersectionNumbers(X, Strategy => "Schubert2")
 
   elapsedTime topologicalData X
 ///

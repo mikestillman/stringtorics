@@ -7,7 +7,7 @@
 -- TODO: allow 4D CY's?
 -- TODO: allow CI CY's in a Fano toric.
 
-intersectionNumbers = method()
+intersectionNumbers = method(Options => {Strategy => "Toric"})
 -- intersectionNumbers = method(Options => {Indices => null}) -- Indices: which elements to keep.
 --   -- these will be reordered 0, 1, ...,, #opts.Indices-1.
 --   -- default for CalabiYauInToric is `basisIndices X`
@@ -178,7 +178,15 @@ computeIntersectionNumbers CalabiYauInToric := X -> (
 --------------------------------------------
 -- intersection number interface routines --
 --------------------------------------------
-intersectionNumbers CalabiYauInToric := X -> (
+-- Strategy => "Toric" (the default): computeIntersectionNumbers (cached).
+-- Strategy => "Schubert2": the intersection ring of the abstract variety (slower, not cached), as a check.
+checkIntersectionStrategy = (fcn, strategy) -> (
+    if not member(strategy, {"Toric", "Schubert2"}) then
+        error(fcn | ": expected Strategy to be \"Toric\" or \"Schubert2\""));
+
+intersectionNumbers CalabiYauInToric := List => opts -> X -> (
+    checkIntersectionStrategy("intersectionNumbers", opts.Strategy);
+    if opts.Strategy === "Schubert2" then return schubert2IntersectionNumbers(ambient X, basisIndices X);
     computeIntersectionNumbers X;
     X.cache#"intersectionNumbers"
     )
@@ -189,8 +197,10 @@ toricIntersectionNumbers CalabiYauInToric := X -> (
     X.cache#"toricIntersectionNumbers"
     )
 
-c2 = method();
-c2 CalabiYauInToric := X -> (
+c2 = method(Options => {Strategy => "Toric"})
+c2 CalabiYauInToric := List => opts -> X -> (
+    checkIntersectionStrategy("c2", opts.Strategy);
+    if opts.Strategy === "Schubert2" then return schubert2C2(abstractVariety X, basisIndices X);
     computeIntersectionNumbers X;
     X.cache#"c2"
     )
@@ -300,14 +310,20 @@ monoms = (deg, lo, hi) -> (
         )
     )
 
-intersectionNumbersOfCY = method()
+-- schubert2IntersectionNumbers: the code for intersectionNumbers(X, Strategy => "Schubert2").
+-- Also used by gvInvariants(NormalToricVariety, List).
+checkIntegerBasis = (fcn, basisIndices) -> (
+    if not all(basisIndices, i -> instance(i, ZZ)) then
+        error(fcn | ": Strategy => \"Schubert2\" needs the basis indices to be integers (non-favorable divisors are not handled)"));
 
-intersectionNumbersOfCY(Ring, List) := HashTable => (IX, basisIndices) -> (
+schubert2IntersectionNumbers = method()
+schubert2IntersectionNumbers(Ring, List) := List => (IX, basisIndices) -> (
     -- IX: should be a ring produced for Schubert2, having 'integral' function for top degree elements.
     -- basisIndices is a subList of {0, ..., numgens IX - 1}.
     -- WARNING: this is cubic in number of generators of IX.  This can be improved,
     -- using the toric structure of X as a hypersurface in a toric V.
     -- TODO WARNING: the 3 in here is for 3-folds...!
+    checkIntegerBasis("intersectionNumbers", basisIndices);
     mons := monoms(3, 0, #basisIndices-1);
     bas := for i in basisIndices list IX_i;
     for t in mons list (
@@ -317,36 +333,26 @@ intersectionNumbersOfCY(Ring, List) := HashTable => (IX, basisIndices) -> (
         )
     )
 
-intersectionNumbersOfCY(NormalToricVariety, List) := (V, basisIndices) -> (
+schubert2IntersectionNumbers(NormalToricVariety, List) := List => (V, basisIndices) -> (
     X := completeIntersection(V, {-toricDivisor V});
     Xa := abstractVariety(X, base());
     IX := intersectionRing Xa;
-    intersectionNumbersOfCY(IX, basisIndices)
-    )
-intersectionNumbersOfCY CalabiYauInToric := X -> (
-    intersectionNumbersOfCY(ambient X, basisIndices X)
+    schubert2IntersectionNumbers(IX, basisIndices)
     )
 
--- end of intersectionNumbersOfCY, alternate slower method for
--- computing intersection numbers of a CY 3-fold.
-
--- c2OfCY: the same check for c2: the numbers c_2(T_X) . D_i, for i in basisIndices, computed in
--- the intersection ring of the abstract variety (Schubert2) of the CY hypersurface X in V.
--- Independent of computeC2 (which uses c_2(X) . D_a = sum_{i<j} D_a D_i D_j).  Slow for large
--- h11 (the intersection ring of V).  Only for basis indices that are integers (favorable case).
-c2OfCY = method()
-c2OfCY(AbstractVariety, List) := List => (Xa, basisIndices) -> (
-    if not all(basisIndices, i -> instance(i, ZZ)) then
-        error "c2OfCY: expected the basis indices to be integers (non-favorable divisors are not handled)";
+-- schubert2C2: the code for c2(X, Strategy => "Schubert2"): the numbers c_2(T_X) . D_i, for i in
+-- basisIndices, computed in the intersection ring of the abstract variety Xa (Schubert2) of the CY
+-- hypersurface X.  Independent of computeC2 (which uses c_2(X) . D_a = sum_{i<j} D_a D_i D_j).
+schubert2C2 = method()
+schubert2C2(AbstractVariety, List) := List => (Xa, basisIndices) -> (
+    checkIntegerBasis("c2", basisIndices);
     IX := intersectionRing Xa;
     c := chern(2, tangentBundle Xa);
     apply(basisIndices, i -> lift(integral(c * IX_i), ZZ))
     )
-c2OfCY(NormalToricVariety, List) := List => (V, basisIndices) -> (
-    X := completeIntersection(V, {-toricDivisor V});
-    c2OfCY(abstractVariety(X, base()), basisIndices)
-    )
-c2OfCY CalabiYauInToric := List => X -> c2OfCY(abstractVariety X, basisIndices X)
+
+-- end of the alternate, slower methods (Strategy => "Schubert2") for the intersection numbers and
+-- c2 of a CY 3-fold.
 ------------------------------------------
     
 

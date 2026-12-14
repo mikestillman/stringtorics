@@ -18,8 +18,7 @@ doc ///
     Text
       @UL {
           TO (intersectionNumbers, CalabiYauInToric),
-          TO (toricIntersectionNumbers, CalabiYauInToric),
-          TO (intersectionNumbersOfCY, CalabiYauInToric)
+          TO (toricIntersectionNumbers, CalabiYauInToric)
       }@
     Text
       @SUBSECTION "Intersection forms and c2"@
@@ -27,9 +26,13 @@ doc ///
       @UL {
           TO (cubicForm, CalabiYauInToric),
           TO (c2, CalabiYauInToric),
-          TO (c2OfCY, CalabiYauInToric),
           TO (c2Form, CalabiYauInToric)
       }@
+    Text
+      Both @TO (intersectionNumbers, CalabiYauInToric)@ and @TO (c2, CalabiYauInToric)@
+      have the option {\tt Strategy => "Schubert2"}: a slower, independent computation in
+      the intersection ring of the abstract variety of $X$ ({\tt Schubert2}), useful as a
+      check.
     Text
       @SUBSECTION "Mori cone"@
     Text
@@ -45,12 +48,15 @@ doc ///
   Key
     intersectionNumbers
     (intersectionNumbers, CalabiYauInToric)
+    [intersectionNumbers, Strategy]
   Headline
     triple intersection numbers of a Calabi-Yau 3-fold in the Picard basis
   Usage
     L = intersectionNumbers X
   Inputs
     X:CalabiYauInToric
+    Strategy => String
+      either {\tt "Toric"} (the default) or {\tt "Schubert2"}, see below
   Outputs
     L:List
       of pairs $\{i,j,k\} \Rightarrow n$, where $0 \le i \le j \le k$ are indices
@@ -71,6 +77,15 @@ doc ///
       R = ZZ[a,b,c];
       Xs = findAllCYs(Q, PicardRing => R)
       intersectionNumbers Xs#0
+    Text
+      With {\tt Strategy => "Schubert2"}, the intersection numbers are computed instead as
+      integrals in the intersection ring of the abstract variety of $X$ (from {\tt Schubert2}).
+      This is slower (much slower when $h^{1,1}$ is large), and the result is not cached, but it
+      does not share code with the default method, so it is useful as a check.
+    Example
+      assert(intersectionNumbers Xs#0 === intersectionNumbers(Xs#0, Strategy => "Schubert2"))
+  Caveat
+    {\tt Strategy => "Schubert2"} is only implemented for favorable polytopes.
   SeeAlso
     cubicForm
     toricIntersectionNumbers
@@ -116,12 +131,15 @@ doc ///
   Key
     c2
     (c2, CalabiYauInToric)
+    [c2, Strategy]
   Headline
     second Chern class values on the Picard basis
   Usage
     L = c2 X
   Inputs
     X:CalabiYauInToric
+    Strategy => String
+      either {\tt "Toric"} (the default) or {\tt "Schubert2"}, see below
   Outputs
     L:List
       of integers, the values $c_2(X) \cdot D_i$ for each basis divisor $D_i$
@@ -141,6 +159,16 @@ doc ///
       X = makeCY(Q, PicardRing => R, ID => 0)
       c2 X
       c2Form X
+    Text
+      With {\tt Strategy => "Schubert2"}, the numbers are computed instead as the integrals
+      of $c_2(T_X) D_i$ in the intersection ring of the abstract variety of $X$ (from
+      {\tt Schubert2}).  This is slower (much slower when $h^{1,1}$ is large), and the result
+      is not cached, but it does not share code with the default method, so it is useful as a
+      check.
+    Example
+      c2(X, Strategy => "Schubert2")
+  Caveat
+    {\tt Strategy => "Schubert2"} is only implemented for favorable polytopes.
   SeeAlso
     c2Form
     intersectionNumbers
@@ -217,95 +245,6 @@ doc ///
     intersectionNumbers
     c2Form
     picardRing
-///
-
-doc ///
-  Key
-    intersectionNumbersOfCY
-    (intersectionNumbersOfCY, CalabiYauInToric)
-    (intersectionNumbersOfCY, NormalToricVariety, List)
-    (intersectionNumbersOfCY, Ring, List)
-  Headline
-    intersection numbers via the abstract intersection ring (alternate method)
-  Usage
-    L = intersectionNumbersOfCY X
-    L = intersectionNumbersOfCY(V, basisIndices)
-    L = intersectionNumbersOfCY(IX, basisIndices)
-  Inputs
-    X:CalabiYauInToric
-    V:NormalToricVariety
-    IX:Ring
-      the intersection ring from Schubert2
-    basisIndices:List
-      indices of the basis divisors
-  Outputs
-    L:List
-      of pairs $\{i,j,k\} \Rightarrow n$
-  Description
-    Text
-      An alternate, slower method for computing triple intersection numbers,
-      using the abstract intersection ring from {\tt Schubert2}.  This is useful
-      as a check on the primary method @TO (intersectionNumbers, CalabiYauInToric)@.
-    Example
-      Q = reflexivePolytope(
-          {{-1,-1,-1,-1},{-1,-1,-1,0},{-1,-1,0,2},
-           {-1,0,-1,-1},{0,-1,-1,-1},{1,-1,0,-1},{1,2,2,2}},
-          ID => 7)
-      R = ZZ[a,b,c];
-      X = makeCY(Q, PicardRing => R, ID => 0)
-      intersectionNumbers X
-      intersectionNumbersOfCY X
-  SeeAlso
-    intersectionNumbers
-///
-
-doc ///
-  Key
-    c2OfCY
-    (c2OfCY, CalabiYauInToric)
-    (c2OfCY, NormalToricVariety, List)
-    (c2OfCY, AbstractVariety, List)
-  Headline
-    the second Chern class via the abstract intersection ring (alternate method)
-  Usage
-    L = c2OfCY X
-    L = c2OfCY(V, basisIndices)
-    L = c2OfCY(Xa, basisIndices)
-  Inputs
-    X:CalabiYauInToric
-    V:NormalToricVariety
-      a simplicial toric variety; the Calabi-Yau is an anticanonical hypersurface in it
-    Xa:AbstractVariety
-      the abstract variety (from {\tt Schubert2}) of a hypersurface in a toric variety,
-      e.g. @TO (abstractVariety, CalabiYauInToric)@
-    basisIndices:List
-      of integers, indices of toric divisors $D_i$ (in the order of the rays)
-  Outputs
-    L:List
-      of the integers $c_2(X) \cdot D_i$, for $i$ in {\tt basisIndices}
-  Description
-    Text
-      An alternate, slower method for computing the second Chern class of $X$, as the integrals
-      of $c_2(T_X) D_i$ over $X$, computed in the intersection ring of the abstract variety
-      of $X$ from {\tt Schubert2}.  It does not share code with
-      @TO (c2, CalabiYauInToric)@, so it is useful as a check on it, as
-      @TO (intersectionNumbersOfCY, CalabiYauInToric)@ is for the intersection numbers.
-    Example
-      Q = reflexivePolytope(
-          {{-1,-1,-1,-1},{-1,-1,-1,0},{-1,-1,0,2},
-           {-1,0,-1,-1},{0,-1,-1,-1},{1,-1,0,-1},{1,2,2,2}},
-          ID => 7)
-      X = makeCY Q
-      c2 X
-      c2OfCY X
-      assert(c2 X === c2OfCY X)
-  Caveat
-    Computing the intersection ring of the ambient toric variety is slow when $h^{1,1}$ is
-    large.  Only favorable polytopes are handled: the
-    basis indices must be integers.
-  SeeAlso
-    (c2, CalabiYauInToric)
-    (intersectionNumbersOfCY, CalabiYauInToric)
 ///
 
 doc ///

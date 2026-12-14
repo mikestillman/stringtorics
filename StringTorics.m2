@@ -174,8 +174,6 @@ export {
     "intersectionForm",
     "cubicForm",
     "c2Form",
-    "intersectionNumbersOfCY", -- possibly not for export
-    "c2OfCY", -- possibly not for export
 
     -- Cones of curves
     "toricMoriCone",

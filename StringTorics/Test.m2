@@ -106,9 +106,9 @@ TEST ///
   intersectionNumbers X
   -- c2 X depends on the FRST of X (e.g. {-4, 10, 10, 10, 20, 14, -2} with Triangulations of
   -- 2026-12-13); check it against c_2(T_X) . D_i, computed in the intersection ring of the abstract
-  -- variety of X (Schubert2), for D_i in the basis basisIndices Q (c2OfCY).
-  assert(c2 X === c2OfCY X)
-  assert(intersectionNumbers X === intersectionNumbersOfCY X)
+  -- variety of X, for D_i in the basis basisIndices Q (Strategy => "Schubert2").
+  assert(c2 X === c2(X, Strategy => "Schubert2"))
+  assert(intersectionNumbers X === intersectionNumbers(X, Strategy => "Schubert2"))
   cubicForm X
   c2Form X
   assert(ring cubicForm X === ring c2Form X)
@@ -1711,9 +1711,8 @@ TEST ///
   assert isSimplicial V
   assert isProjective V
   intersectionNumbers X
-  intersectionNumbersOfCY X
+  intersectionNumbers(X, Strategy => "Schubert2")
   oo === ooo
-  intersectionNumbersOfCY(V, basisIndices Q)
 
   assert(hh^(1,1) X == 3)
   assert(hh^(1,2) X == 69)
@@ -1730,7 +1729,7 @@ TEST ///
 
   -- test of gvInvariants
   debug StringTorics  
-  intersectionnums = for t in intersectionNumbersOfCY(V, basisIndices Q) list append(t#0, t#1);
+  intersectionnums = for t in schubert2IntersectionNumbers(V, basisIndices Q) list append(t#0, t#1);
   mori = hilbertBasisGenerators toricMoriCone(V, basisIndices Q)
   heftfcn = sum entries transpose rays dualCone posHull transpose matrix mori
   curvedegs = for c in mori list dotProduct(c, heftfcn)
