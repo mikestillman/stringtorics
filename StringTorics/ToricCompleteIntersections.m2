@@ -19,11 +19,6 @@ completeIntersection(NormalToricVariety, List) := opts -> (Y,CIeqns) -> (
     then error "expected a list of toric divisors";
     if not all(CIeqns, d -> variety d === Y)
     then error "expected a list of toric divisors on the given toric variety";
-    eqns := if opts.Equations then (
-            S := ring Y;
-            for D in CIeqns list random(degree D, S)
-        ) else 
-            null;
     B := if opts.Basis =!= null then (
         symbs := for i from 0 to #opts.Basis - 1 list opts.Variables_i;
         base toSequence symbs
@@ -31,7 +26,10 @@ completeIntersection(NormalToricVariety, List) := opts -> (Y,CIeqns) -> (
     X := new CompleteIntersectionInToric from {
         symbol Ambient => Y,
         symbol CI => CIeqns, -- these are the degrees
-        symbol Equations => eqns,
+        -- Equations => true: random equations, made by the first call to equations X (they can
+        -- be slow to make, e.g. 15 s for an anticanonical one with 14 rays, and the intersection
+        -- ring does not need them).  Equations => false: equations X is null.
+        symbol Equations => opts.Equations,
         symbol Basis => opts.Basis,
         symbol Base => B,
         symbol cache => new CacheTable
@@ -44,7 +42,11 @@ dim CompleteIntersectionInToric := (X) -> dim X.Ambient - #X.CI
 ambient CompleteIntersectionInToric := (X) -> X.Ambient
 
 equations CompleteIntersectionInToric := List => X -> (
-    X.Equations
+    if not X.Equations then return null;
+    if not X.cache.?Equations then X.cache.Equations = (
+        S := ring ambient X;
+        for D in X.CI list random(degree D, S));
+    X.cache.Equations
     )
 
 lineBundle(CompleteIntersectionInToric, List) := (X, deg) -> (
