@@ -35,7 +35,12 @@ twoFaceTriangulations ReflexivePolytope := List => Q -> (
             pts := sort x#2;
             if #pts == 3 then {pts, {{pts}}} else (
                 B := planarCoordinates apply(pts, i -> R#i);
-                Ts := triangulations(B, Fine => true, RegularOnly => true);
+                -- up to 10 points: Triangulations' flip walk (a finite Limit), which finds all fine
+                -- regular triangulations if the limit is not reached; faster than starting a TOPCOM
+                -- process (9 points: 0.02 s vs 0.03-0.07 s).  More points: TOPCOM, faster there
+                -- (12 points, 545 FRTs: 0.30 s vs 0.51 s; 14 points, 2153 FRTs: 1.8 s vs 2.7 s).
+                lim := if #pts <= 10 then 10^9 else infinity;
+                Ts := triangulations(B, Fine => true, RegularOnly => true, Limit => lim);
                 {pts, sort apply(Ts, T -> sort apply(max T, s -> sort pts_s))}
                 )
             )
