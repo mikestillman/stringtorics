@@ -125,6 +125,69 @@ doc ///
   SeeAlso
     intersectionNumbers
     cubicForm
+    (toricIntersectionNumbers, Triangulation, List)
+///
+
+doc ///
+  Key
+    (toricIntersectionNumbers, Triangulation, List)
+    (toricIntersectionNumbers, NormalToricVariety, List)
+  Headline
+    intersection numbers of toric divisors on a complete simplicial toric variety
+  Usage
+    L = toricIntersectionNumbers(T, Es)
+  Inputs
+    T:
+      a @TO "Triangulations::Triangulation"@ that is a complete simplicial fan ({\tt matrix T} is the
+      $d \times n$ matrix whose columns are the rays $v_0, \ldots, v_{n-1}$, and {\tt max T} the
+      maximal cones, each a list of $d$ indices), or a complete simplicial
+      @TO "NormalToricVarieties::NormalToricVariety"@ (its rays and maximal cones are used)
+    Es:List
+      of $r \le d$ divisors $E_1, \ldots, E_r$, each a list of $n$ coefficients (of the toric
+      divisors $D_0, \ldots, D_{n-1}$), or, if $T$ is a toric variety, a
+      @TO "NormalToricVarieties::ToricDivisor"@
+  Outputs
+    L:List
+      of the nonzero numbers $\int D_{i_1} \cdots D_{i_k} E_1 \cdots E_r$, $k = d - r$, as
+      pairs $\{i_1, \ldots, i_k\} \Rightarrow q$ with $i_1 \le \cdots \le i_k$, sorted; $q$ is an integer
+      if it is one, otherwise a rational number
+  Description
+    Text
+      With {\tt Es = \{\}} these are the top intersection numbers
+      $\int D_{i_1} \cdots D_{i_d}$ of the toric variety.  Given divisors $E_1, \ldots, E_r$, they are
+      the intersection numbers of the restrictions of the $D_i$ to a complete intersection $Y$ of
+      divisors in the classes $E_1, \ldots, E_r$ (by the projection formula).  For example, with the
+      single divisor $-K = \sum_i D_i$ (the list $\{1, \ldots, 1\}$), these are the triple intersection
+      numbers on an anticanonical hypersurface of a 4-dimensional toric variety.
+
+      They are computed from the fan, without the intersection ring: a product of the rays of a
+      maximal cone $\sigma$ is $1/|\det v_\sigma|$, a product whose support is not a cone is 0, and
+      a repeated divisor is replaced using a linear relation $\sum_j \langle m, v_j \rangle D_j = 0$
+      that vanishes on the other rays of a maximal cone containing the support (see Cox, Little,
+      Schenck, {\em Toric Varieties}, Section 12.5).  The numbers are rational in general, as for
+      weighted projective spaces.
+    Example
+      V = weightedProjectiveSpace {1,1,2}
+      toricIntersectionNumbers(V, {})
+      toricIntersectionNumbers(V, {-toricDivisor V})
+    Text
+      For a Calabi-Yau hypersurface $X$, given by a fine regular star triangulation of the rays of a
+      reflexive polytope, this gives the same numbers as @TO (toricIntersectionNumbers, CalabiYauInToric)@
+      (which uses that only the cones in 2-faces of the polytope contribute), and works for any
+      complete simplicial fan on these rays.
+    Example
+      Q = reflexivePolytope {{-1,-1,-1,-1},{-1,-1,-1,0},{-1,-1,0,2},{-1,0,-1,-1},{0,-1,-1,-1},{1,-1,0,-1},{1,2,2,2}};
+      X = makeCY Q;
+      T = triangulation X
+      L = toricIntersectionNumbers(T, {toList(numColumns matrix T : 1)})
+      L === toricIntersectionNumbers X
+  Caveat
+    The fan must be simplicial and complete (each $(d-1)$-dimensional cone lies in exactly two
+    maximal cones); this is checked.  That the fan is a fan (the cones meet in faces) is not checked.
+  SeeAlso
+    (toricIntersectionNumbers, CalabiYauInToric)
+    intersectionNumbers
+    "Triangulations::Triangulation"
 ///
 
 doc ///

@@ -197,6 +197,109 @@ toricIntersectionNumbers CalabiYauInToric := X -> (
     X.cache#"toricIntersectionNumbers"
     )
 
+-- toricIntersectionNumbers(T, Es), toricIntersectionNumbers(V, Es)
+--   T: a complete simplicial fan, as a Triangulation of vectors (matrix T: the d x n matrix of
+--      rays, max T: the maximal cones, each a list of d column indices); or
+--   V: a complete simplicial NormalToricVariety (its rays and max V are used).
+--   Es: a list of r <= d divisors E_1, ..., E_r, each a list of n coefficients (of D_0..D_{n-1}),
+--      or (for V) a ToricDivisor.
+--   Returns the nonzero numbers  integral_V D_i1 ... D_ik E_1 ... E_r  (k = d - r), as a sorted
+--   list of {i1, ..., ik} => q (i1 <= ... <= ik; q in ZZ if it is an integer, else in QQ).
+--   E.g. Es = {-K} = {{1, ..., 1}}: the intersection numbers on the anticanonical hypersurface
+--   (toricIntersectionNumbers X, for a CalabiYauInToric X, is this for T = triangulation X).
+-- The top intersections integral_V D_i1 ... D_id (Cox-Little-Schenck, 12.5), by linear algebra on
+-- the fan, without the intersection ring: a product of the d distinct rays of a cone sigma is
+-- 1/|det v_sigma|; a product whose support is not a cone is 0; otherwise, if D_i is repeated and
+-- the support tau lies in the maximal cone sigma, take m in M_QQ with <m, v_i> = 1 and <m, v_j> = 0
+-- for the other rays of sigma (a row of the inverse of the matrix of sigma), and replace one D_i by
+-- -sum <m, v_j> D_j over the rays j not in sigma with tau + {j} a cone.  Each step enlarges the
+-- support, so there are at most d of them.  (Same as computeToricIntersectionNumbers, which uses
+-- that for the anticanonical hypersurface only the cones in 2-faces of the polytope contribute.)
+toricIntersectionNumbers(Triangulation, List) := List => (T, Es) -> (
+    if any(Es, E -> instance(E, ToricDivisor)) then
+        error "toricIntersectionNumbers: expected the divisors as lists of coefficients";
+    fanIntersectionNumbers(matrix T, max T, Es)
+    )
+toricIntersectionNumbers(NormalToricVariety, List) := List => (V, Es) -> (
+    Es' := apply(Es, E -> if instance(E, ToricDivisor) then (
+            if variety E =!= V then error "toricIntersectionNumbers: expected toric divisors on V";
+            entries E)
+        else E);
+    fanIntersectionNumbers(transpose matrix rays V, max V, Es')
+    )
+
+-- fanIntersectionNumbers(A, cones, Es): the code of toricIntersectionNumbers.
+fanIntersectionNumbers = method()
+fanIntersectionNumbers(Matrix, List, List) := List => (A, cones, Es) -> (
+    d := numRows A;
+    n := numColumns A;
+    r := #Es;
+    fn := "toricIntersectionNumbers";
+    if r > d then error(fn | ": expected at most " | d | " divisors");
+    if not all(Es, E -> instance(E, List) and #E == n and all(E, a -> instance(a, ZZ) or instance(a, QQ))) then
+        error(fn | ": expected each divisor as a list of " | n | " integer or rational coefficients");
+    cones = apply(cones, c -> sort c);
+    if not all(cones, c -> #c == d) then
+        error(fn | ": expected a simplicial fan: maximal cones with " | d | " rays (in dimension " | d | ")");
+    A = sub(A, QQ);
+    -- the faces: face (sorted list) => index of a maximal cone containing it, and its link
+    faceCone := new MutableHashTable;
+    link := new MutableHashTable;
+    walls := new MutableHashTable; -- the (d-1)-faces => the number of maximal cones containing them
+    for ci from 0 to #cones - 1 do (
+        c := cones#ci;
+        for s in subsets c do (
+            if not faceCone#?s then faceCone#s = ci;
+            link#s = (link#s ?? set {}) + set c - set s;
+            if #s == d - 1 then walls#s = (walls#s ?? 0) + 1));
+    -- complete fan: each wall in exactly two maximal cones
+    if d > 0 and any(values walls, a -> a != 2) then
+        error(fn | ": expected a complete fan (each (d-1)-dimensional cone in exactly two maximal cones)");
+    coneInverse := new MutableHashTable; -- index of a maximal cone => inverse of its d x d matrix
+    inv := ci -> coneInverse#ci ??= (
+        B := A_(cones#ci);
+        if det B == 0 then error(fn | ": a maximal cone is not full dimensional");
+        inverse B);
+    -- top(mon): the integral of the product of the D_i, i in mon (a sorted list of d indices)
+    -- places results into memo.
+    -- this is recursive.  Idea is that D_i = - sum(j not in tau: <m, v_j>D_j
+    memo := new MutableHashTable;
+    top := mon -> memo#mon ??= (
+        supp := unique mon; -- MES Question: is this guaranteed to be sorted?
+        if not faceCone#?supp then 0_QQ
+        else if #supp == d then 1 / abs det A_supp
+        else (
+            -- first, find the first element in the (sorted list of indices) mon which appears twice.
+            i := first select(supp, a -> #positions(mon, b -> b == a) > 1);
+            ci := faceCone#supp;
+            sigma := cones#ci;
+            m := (inv ci)^{position(sigma, a -> a == i)}; -- <m, v_j> = 1 if j == i, 0 for j in sigma - {i}
+            rest := drop(mon, {position(mon, b -> b == i), position(mon, b -> b == i)}); -- MES TODO: clean up this code.
+            - sum(toList link#supp, j -> (
+                    c := (m * A_{j})_(0,0); 
+                    if c == 0 then 0_QQ else c * top sort append(rest, j)))
+            ));
+    -- the numbers for the multisets of size k = d - r supported on a face, times E_1 ... E_r
+    k := d - r;
+    withEs := (mon, a) -> (
+        if a == r then return top sort mon;
+        E := Es#a;
+        supp := sort unique mon;
+        cands := if #mon == 0 then toList(0 .. n - 1) else toList(set supp + link#supp);
+        sum(cands, l -> if E#l == 0 then 0_QQ else E#l * withEs(append(mon, l), a + 1)));
+    -- the multisets of size k whose support is a face
+    multisets := unique flatten for s in keys faceCone list (
+        if #s > k then continue;
+        -- the multisets of size k with support exactly s
+        for e in compositions(#s, k - #s) list sort flatten apply(#s, j -> toList(e#j + 1 : s#j)));
+    if k == 0 then multisets = {{}};
+    result := for mon in sort multisets list (
+        q := withEs(mon, 0);
+        if q == 0 then continue;
+        mon => (if denominator q == 1 then numerator q else q));
+    result
+    )
+
 c2 = method(Options => {Strategy => "Toric"})
 c2 CalabiYauInToric := List => opts -> X -> (
     checkIntersectionStrategy("c2", opts.Strategy);
