@@ -1244,6 +1244,25 @@ TEST /// -- medium size (h^11 = 15) example
     0    0    1    0    2   -2    0   -1
     0    0    0    1    1   -1   -1   -1
   "
+  Q = reflexivePolytope topes8
+  A = transpose matrix rays Q
+  assert(# latticePoints Q == 18)
+  tri = oneStarFan A
+  tris = findTwoFaceInequivalentFRSTs Q;
+  elapsedTime frsts = starFans(A, Limit => 10000);
+  elapsedTime P = randomStarFan(A, Steps => 100);
+  elapsedTime for i from 1 to 100 list P = randomStarFan P;
+  X = makeCY Q
+  h = regularTriangulationWeights tri
+  assert(regularStarFan(transpose matrix rays Q, h) == tri)
+  --elapsedTime regularSubdivision(A, matrix{h}); -- slow, remove
+  max X == max tri -- this seems to hold...
+  tris/isFine//tally
+  tris/isRegularTriangulation//tally
+  # flipCandidates tri == 74
+  # flipNeighbors tri == 24
+  wallCircuits tri
+  secondaryCone tri  
   A1 = matrix topes8
   P = convexHull A1
   P2 = polar P

@@ -300,6 +300,37 @@ fanIntersectionNumbers(Matrix, List, List) := List => (A, cones, Es) -> (
     result
     )
 
+-- toricC2 T, toricC2 V: the numbers c2(X) . D_a, a = 0..n-1, for X the anticanonical hypersurface
+--   of the toric 4-fold of the complete simplicial fan T (or of V), as a list of n numbers.
+-- c(T_X) = prod (1 + D_i) / (1 + sum D_i), restricted to X, so c2(X) = sum_{i<j} D_i D_j on X and
+--   c2(X) . D_a = sum_{i<j} integral_V D_a D_i D_j (-K).
+-- Valid when the generic X is smooth (e.g. T an FRST, or a vex triangulation, see
+--   docs/open-math-problems.md, Problem 2): X meets at most finitely many singular points P of V,
+--   off which the Euler sequence of V holds, and A_1(X) = A_1(X - P).
+toricC2 = method()
+toricC2 Triangulation := List => T -> (
+    n := numColumns matrix T;
+    c2FromToricTriples(toricIntersectionNumbers(T, {toList(n : 1)}), n)
+    )
+toricC2 NormalToricVariety := List => V -> (
+    n := #rays V;
+    c2FromToricTriples(toricIntersectionNumbers(V, {toList(n : 1)}), n)
+    )
+
+-- c2FromToricTriples(L, n): L a list of {i,j,k} => integral_X D_i D_j D_k (i <= j <= k), on the n
+--   toric divisors.  Returns c2 . D_a = sum_{i<j} D_a D_i D_j, a = 0..n-1: a triple t contributes
+--   to c2 . D_a, for each a in t, if the two other entries of t (after removing one a) differ.
+c2FromToricTriples = method()
+c2FromToricTriples(List, ZZ) := List => (L, n) -> (
+    c := new MutableList from (n : 0);
+    for p in L do (
+        (t, v) := toSequence p;
+        for a in unique t do (
+            rest := drop(t, {position(t, b -> b == a), position(t, b -> b == a)});
+            if rest#0 != rest#1 then c#a = c#a + v));
+    toList c
+    )
+
 c2 = method(Options => {Strategy => "Toric"})
 c2 CalabiYauInToric := List => opts -> X -> (
     checkIntersectionStrategy("c2", opts.Strategy);

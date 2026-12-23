@@ -171,6 +171,7 @@ export {
     "intersectionNumbers",
     "toricIntersectionNumbers",
     "c2",
+    "toricC2",
     "intersectionForm",
     "cubicForm",
     "c2Form",

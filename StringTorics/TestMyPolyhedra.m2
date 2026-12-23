@@ -335,3 +335,31 @@ TEST /// -- annotatedFaces, given a list of points.
  transpose matrix latticePoints Q
  transpose matrix rays Q
  ///
+
+"TEST"
+/// -- testing regularTriangulation code in the engine
+restart
+  needsPackage "StringTorics"
+  debug Core
+  tope = KSEntry "4 6  M:29 6 N:557 6 H:404,14 [780] id:0
+    1    0    0    0  -33   -9
+    0    1    0    0  -22   -6
+    0    0    1    0   -9   -3
+    0    0    0    1   -1    1"
+  Q = reflexive tope;
+  M = transpose matrix rays Q
+  M = M || matrix{{406:1}}
+  H = map(ZZ^0, ZZ^(numcols M), {})
+  elapsedTime rawRegularTriangulation(raw M, raw H);
+
+  M = (transpose matrix rays Q) | transpose matrix{{4:0}}
+  M = M || matrix{{407:1}}
+  H = map(ZZ^1, ZZ^(numcols M), {{406:0, -1000}})
+  elapsedTime rawRegularTriangulation(raw M, raw H); -- .2 seconds
+  T = entries transpose map(ZZ, oo);
+  T = T/(x -> drop(x, -1))
+  
+  needsPackage "Triangulations"
+  tri = triangulation(rays Q, T);
+  elapsedTime isWellDefined tri -- 2.5 sec
+///

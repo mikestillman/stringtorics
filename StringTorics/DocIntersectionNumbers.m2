@@ -187,7 +187,63 @@ doc ///
   SeeAlso
     (toricIntersectionNumbers, CalabiYauInToric)
     intersectionNumbers
+    toricC2
     "Triangulations::Triangulation"
+///
+
+doc ///
+  Key
+    toricC2
+    (toricC2, Triangulation)
+    (toricC2, NormalToricVariety)
+  Headline
+    second Chern class of the anticanonical hypersurface, on all the toric divisors
+  Usage
+    L = toricC2 T
+  Inputs
+    T:
+      a @TO "Triangulations::Triangulation"@ that is a complete simplicial fan in dimension 4, or a
+      complete simplicial 4-dimensional @TO "NormalToricVarieties::NormalToricVariety"@, as for
+      @TO (toricIntersectionNumbers, Triangulation, List)@
+  Outputs
+    L:List
+      of the $n$ numbers $c_2(X) \cdot D_a$, $a = 0, \ldots, n-1$, where $X$ is a generic
+      anticanonical hypersurface and $D_0, \ldots, D_{n-1}$ are the toric divisors
+  Description
+    Text
+      On $X$, $c(T_X) = \prod_i (1 + D_i) / (1 + \sum_i D_i)$, so $c_2(X) = \sum_{i<j} D_i D_j$ and
+      $$c_2(X) \cdot D_a = \sum_{i<j} \int_V D_a D_i D_j (-K),$$
+      computed from the triple intersection numbers
+      {\tt toricIntersectionNumbers(T, \{\{1, ..., 1\}\})}.  For the quintic threefold, $c_2 \cdot H = 50$.
+    Example
+      toricC2 toricProjectiveSpace 4
+    Text
+      For a Calabi-Yau hypersurface given by a fine regular star triangulation, the values on the
+      basis divisors are @TO (c2, CalabiYauInToric)@ (for a favorable polytope).
+    Example
+      Q = reflexivePolytope {{-1,-1,-1,-1},{-1,-1,-1,0},{-1,-1,0,2},{-1,0,-1,-1},{0,-1,-1,-1},{1,-1,0,-1},{1,2,2,2}};
+      X = makeCY Q;
+      toricC2 triangulation X
+      oo_(basisIndices Q) == c2 X
+    Text
+      Unlike @TO (c2, CalabiYauInToric)@, this works for any complete simplicial fan, e.g. one from a
+      fine regular triangulation of the vectors {\tt rays Q} which is not star (a vex triangulation).
+      Different fans give different values, as the Calabi-Yau threefolds differ by flops.
+    Example
+      Q = reflexivePolytope {{-1,0,0,-1},{-1,0,1,-1},{-1,1,0,-1},{-1,1,1,2},{1,-1,-1,-1},{1,-1,0,0},{1,0,-1,0}};
+      Fs = findAllFRVTs Q;
+      #Fs
+      for F in Fs list toricC2 F
+  Caveat
+    This is $c_2$ of $X$ only if the generic anticanonical hypersurface $X$ is smooth: true for fine
+    regular star triangulations of the rays of a reflexive 4-polytope (Batyrev), and stated by
+    MacFadden and Sheridan (arXiv:2512.14817) for all fine regular triangulations of these rays.
+    The values are on all the toric divisors; for a non-favorable polytope, the toric divisors do
+    not span the Picard group of $X$.
+  SeeAlso
+    (c2, CalabiYauInToric)
+    (toricIntersectionNumbers, Triangulation, List)
+    findAllFRVTs
 ///
 
 doc ///
@@ -234,6 +290,7 @@ doc ///
     {\tt Strategy => "Schubert2"} is only implemented for favorable polytopes.
   SeeAlso
     c2Form
+    toricC2
     intersectionNumbers
     cubicForm
 ///
