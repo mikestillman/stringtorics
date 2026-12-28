@@ -25,7 +25,7 @@ export {
     "setCYToolsPython",
     "cytoolsAvailable",
     -- CYTools functions
-    "ntfe",
+    "cytoolsTwoFaceInequivalentFRSTs",
     -- option names
     "Python"
     }
@@ -123,7 +123,7 @@ runCYTools(String, String, HashTable) := (py, script, input) -> (
     answer)
 
 ------------------------------------------------------------------------
--- ntfe
+-- cytoolsTwoFaceInequivalentFRSTs
 ------------------------------------------------------------------------
 
 -- Input: {"vertices": list of points}.  Output: {"points": the nonzero points used, in
@@ -157,13 +157,13 @@ json.dump({"points": [[int(x) for x in q] for q in pts[1:]], "fans": fans, "seco
           open(sys.argv[2], "w"))
 ///
 
-ntfe = method(Options => {Python => null})
-ntfe Matrix := List => opts -> V -> (
-    if ring V =!= ZZ then error "ntfe: expected a matrix over ZZ";
-    if numRows V != 4 then error "ntfe: expected the vertices of a 4-dimensional polytope";
+cytoolsTwoFaceInequivalentFRSTs = method(Options => {Python => null})
+cytoolsTwoFaceInequivalentFRSTs Matrix := List => opts -> V -> (
+    if ring V =!= ZZ then error "cytoolsTwoFaceInequivalentFRSTs: expected a matrix over ZZ";
+    if numRows V != 4 then error "cytoolsTwoFaceInequivalentFRSTs: expected the vertices of a 4-dimensional polytope";
     py := if opts.Python =!= null then opts.Python else cytoolsPython();
     answer := runCYTools(py, ntfeScript, hashTable {"vertices" => entries transpose V});
-    if debugLevel > 0 then printerr("ntfe: CYTools ntfe_frsts took " | toString answer#"seconds" | " s");
+    if debugLevel > 0 then printerr("cytoolsTwoFaceInequivalentFRSTs: CYTools ntfe_frsts took " | toString answer#"seconds" | " s");
     A := transpose matrix answer#"points";
     apply(answer#"fans", F -> triangulation(A, F)))
 
@@ -196,7 +196,7 @@ doc ///
       The functions so far:
 
       @UL {
-          {TO ntfe, " -- the 2-face inequivalent fine regular star triangulations of a reflexive polytope"},
+          {TO cytoolsTwoFaceInequivalentFRSTs, " -- the 2-face inequivalent fine regular star triangulations of a reflexive polytope"},
           {TO cytoolsPython, " -- the Python executable used"},
           {TO setCYToolsPython, " -- choose the Python executable"},
           {TO cytoolsAvailable, " -- whether CYTools can be used"}
@@ -285,14 +285,14 @@ doc ///
 
 doc ///
   Key
-    ntfe
-    (ntfe, Matrix)
-    [ntfe, Python]
+    cytoolsTwoFaceInequivalentFRSTs
+    (cytoolsTwoFaceInequivalentFRSTs, Matrix)
+    [cytoolsTwoFaceInequivalentFRSTs, Python]
     Python
   Headline
     the 2-face inequivalent FRSTs of a reflexive polytope, computed by CYTools
   Usage
-    ntfe V
+    cytoolsTwoFaceInequivalentFRSTs V
   Inputs
     V:Matrix
       over $\ZZ$, with 4 rows, whose columns are the vertices of a reflexive polytope $P$
@@ -320,7 +320,7 @@ doc ///
     Example
       V = transpose matrix {{-1,0,0,-1}, {0,1,0,-1}, {-1,0,-1,-1}, {-1,1,-1,-1}, {1,-1,1,-1},
                             {-1,1,1,-1}, {2,-1,2,-1}, {-1,0,-1,1}, {1,-1,-1,3}}
-      Ts = ntfe V;
+      Ts = cytoolsTwoFaceInequivalentFRSTs V;
       #Ts
       assert(#Ts == 231)
       A = matrix first Ts
@@ -344,7 +344,7 @@ TEST ///
   -- the simplex of P^4: one FRST
   if cytoolsAvailable() then (
       V = transpose matrix {{1,0,0,0}, {0,1,0,0}, {0,0,1,0}, {0,0,0,1}, {-1,-1,-1,-1}};
-      Ts = ntfe V;
+      Ts = cytoolsTwoFaceInequivalentFRSTs V;
       assert(#Ts == 1);
       T = first Ts;
       assert(numColumns matrix T == 5);
@@ -357,7 +357,7 @@ TEST ///
   if cytoolsAvailable() then (
       V = transpose matrix {{-1,0,0,-1}, {0,1,0,-1}, {-1,0,-1,-1}, {-1,1,-1,-1}, {1,-1,1,-1},
                             {-1,1,1,-1}, {2,-1,2,-1}, {-1,0,-1,1}, {1,-1,-1,3}};
-      Ts = ntfe V;
+      Ts = cytoolsTwoFaceInequivalentFRSTs V;
       assert(#Ts == 231);
       A = matrix first Ts;
       assert(numColumns A == 17);
@@ -368,11 +368,11 @@ TEST ///
 TEST ///
   -- errors
   if cytoolsAvailable() then (
-      assert(try (ntfe matrix {{1,0},{0,1}}; false) else true);
-      assert(try (ntfe(matrix {{1,0,0,0},{0,1,0,0},{0,0,1,0},{0,0,0,1}} ** QQ); false) else true);
+      assert(try (cytoolsTwoFaceInequivalentFRSTs matrix {{1,0},{0,1}}; false) else true);
+      assert(try (cytoolsTwoFaceInequivalentFRSTs(matrix {{1,0,0,0},{0,1,0,0},{0,0,1,0},{0,0,0,1}} ** QQ); false) else true);
       -- not reflexive: twice the simplex of P^4
       V = 2 * transpose matrix {{1,0,0,0}, {0,1,0,0}, {0,0,1,0}, {0,0,0,1}, {-1,-1,-1,-1}};
-      assert(try (ntfe V; false) else true));
+      assert(try (cytoolsTwoFaceInequivalentFRSTs V; false) else true));
   assert(try (setCYToolsPython "/nonexistent/python"; false) else true)
 ///
 

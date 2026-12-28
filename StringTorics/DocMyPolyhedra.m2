@@ -464,7 +464,9 @@ doc ///
       degrees.  It solves a linear program in floating point, with the LP solver {\tt GLPK}, and
       its answer is checked exactly: either a lattice point $h$ with $d_i \cdot h > 0$ for every $i$,
       or, if there is no heft vector, a vector $y \geq 0$, not zero, with $\sum_i y_i d_i = 0$.
-      The entries of the degrees may be arbitrarily large integers.
+      The linear program stores the entries of the degrees as 64-bit integers.  If some entry
+      has absolute value $2^{63}$ or more, a Fourier-Motzkin computation (see below) is used
+      instead to find a heft vector.
 
       If the answer of the linear program cannot be made exact (this should be rare), the linear
       program is inconclusive,
