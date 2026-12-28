@@ -51,13 +51,13 @@ TEST /// -- test of: twoFaceInequalities (private)
       assert(numRows M == #select(subsets(t, 2), st -> #(set st#0 * set st#1) == 2));
       assert(M * transpose matrix {toList(n : 1)} == 0); -- affine dependencies
       assert all(positions(entries transpose M, col -> any(col, a -> a != 0)), j -> member(j, x#0));
-      -- the open cone {h : M h > 0} is nonempty (coneInteriorLatticePoint wants A x < 0)
-      assert((coneInteriorLatticePoint(- M))#0 === true);
+      -- the interior of the cone {h : M h >= 0} is nonempty
+      assert((engineConeLatticeInteriorPoint M)#0 === true);
       );
-  -- different FRTs of the same face have disjoint open cones
+  -- different FRTs of the same face: the interiors of their cones are disjoint
   for x in TF do for st in subsets(x#1, 2) do (
       M = twoFaceInequalities(Q, st#0) || twoFaceInequalities(Q, st#1);
-      assert((coneInteriorLatticePoint(- M))#0 === false));
+      assert((engineConeLatticeInteriorPoint M)#0 === false));
   assert(numRows twoFaceInequalities(Q, {{0, 1, 7}}) == 0) -- a single triangle
   -- regularity weights of each FRST (as a triangulation of rays Q and the origin), restricted to
   -- the rays, satisfy exactly the inequalities of its own restrictions to the 2-faces
@@ -93,7 +93,7 @@ TEST /// -- test of: frstFromHeights (private)
       assert(max frstFromHeights(Q, take(w, n)) === max T));
   assert try (frstFromHeights(Q, {1, 2}); false) else true -- wrong number of heights
   -- The CYTools ntfe_frsts example: for each of the 36 choices of one FRT per 2-face whose cones
-  -- meet (30 of them, as CYTools finds), heights from coneInteriorLatticePoint give an FRST with
+  -- meet (30 of them, as CYTools finds), heights from engineConeLatticeInteriorPoint give an FRST with
   -- the chosen restrictions.  Most of these heights give some non-simplicial cells, so the
   -- tie-break refinement is used.  (All 7111 FRSTs are not computed.)
   Q = reflexivePolytope transpose matrix {{1,-1,-2,1},{1,-1,0,-1},{-1,0,1,1},{-1,2,1,-1},{1,0,0,0},
@@ -104,7 +104,7 @@ TEST /// -- test of: frstFromHeights (private)
   assert(#choices == 36)
   frsts = for ch in choices list (
       M := matrix apply(ch, t -> {twoFaceInequalities(Q, t)});
-      r := coneInteriorLatticePoint(- M);
+      r := engineConeLatticeInteriorPoint M;
       if r#0 =!= true then continue;
       T := frstFromHeights(Q, r#1);
       assert(isFine T and isRegularTriangulation T and refinesFaceFan T);

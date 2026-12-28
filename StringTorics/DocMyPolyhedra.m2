@@ -387,97 +387,6 @@ doc ///
     automorphismsAsPermutations
 ///
 
-doc ///
-  Key
-    coneInteriorLatticePoint
-    (coneInteriorLatticePoint, Matrix)
-  Headline
-    find a lattice point v with A v < 0, or a certificate that there is none
-  Usage
-    r = coneInteriorLatticePoint A
-  Inputs
-    A:Matrix
-      an $m \times n$ matrix over $\ZZ$ or $\QQ$, whose rows $A_1, \ldots, A_m$ are the
-      inequalities $A_i x \leq 0$ of a cone $C = \{x \in \RR^n \mid A x \leq 0\}$
-  Outputs
-    r:List
-      either $\{$@TO "true"@$, v\}$, $\{$@TO "false"@$, y\}$, or $\{$@TO "null"@$, L\}$, see below
-  Description
-    Text
-      This function decides whether the system $A x < 0$ has a solution $x \in \RR^n$,
-      i.e., a point satisfying every inequality $A_i x \leq 0$ strictly.  If $A$ has no
-      zero row, this means that $C$ is full dimensional, and the solutions are the points
-      in the interior of $C$.  A zero row ($0 < 0$) has no solution, so then the answer is
-      always @TO "false"@.
-
-      The answer is one of the following.
-
-      $\{$@TO "true"@$, v\}$: $v$ is a list of $n$ integers with $A_i v < 0$ for every $i$.
-      If $m > 0$, then the entries of $v$ have gcd 1.
-
-      $\{$@TO "false"@$, y\}$: $y$ is a list of $m$ nonnegative integers, not all zero,
-      with $y_1 A_1 + \cdots + y_m A_m = 0$.  By Gordan's theorem, such a $y$ exists exactly
-      when $A x < 0$ has no solution.
-
-      $\{$@TO "null"@$, L\}$: the linear program could not be made exact (see below).
-      $L$ is the floating point answer of the LP solver.  Only this answer is not certified.
-    Example
-      A = matrix {{1,-1000}, {-1,999}}
-      r = coneInteriorLatticePoint A
-      A * transpose matrix {r#1}
-    Text
-      If $C$ is not full dimensional, the answer is $\{$@TO "false"@$, y\}$.  Then
-      $\sum_i y_i A_i x = 0$ for every $x \in C$, and since each $A_i x \leq 0$, every
-      inequality with $y_i > 0$ is an equality on all of $C$.  Here $C$ lies in the plane
-      $x_1 + 2 x_2 + 3 x_3 = 0$, given by the first two rows.
-    Example
-      coneInteriorLatticePoint matrix {{1,2,3}, {-1,-2,-3}, {0,0,-1}, {0,-1,0}}
-    Text
-      A matrix over $\QQ$ is allowed.  Each row is multiplied by a positive integer to clear
-      denominators, which does not change the cone.
-    Example
-      coneInteriorLatticePoint matrix {{1/2,-1/3}, {-1,0}}
-    Text
-      With no inequalities ($m = 0$), the answer is @TO "true"@, with $v$ the zero vector.
-      If $n = 0$ and $m > 0$, every row is zero, so the answer is @TO "false"@.
-
-      {\bf The linear program.}  The function solves, with the LP solver {\tt glpk}, in
-      floating point, the linear program: maximize $t$ subject to $A_i x \leq -t$ for every
-      $i$, $-1 \leq x_j \leq 1$ for every $j$, and $t \geq 0$.  If the optimal value $t^*$ is
-      positive (more than $10^{-8}$), the solution $x$ is a floating point solution of $A x < 0$.
-      Then $v = x/t^*$ satisfies $A v \leq -1$, and the function rounds $s v$ to a lattice
-      point, for several scales $s$, until $A$ times the rounded point is negative in every
-      row, checked exactly.  Otherwise, the dual solution of the linear program is a
-      floating point vector $y$ as above, and the function finds an exact one: from the
-      kernel of the rows $A_i$ with $y_i$ not too small, or else by rationalizing $y$.  The
-      result is again checked exactly.
-
-      If neither check succeeds, the answer is $\{$@TO "null"@$, L\}$, where
-      $L = \{f, t^*, \ldots\}$: $f$ is $1$ if $t^* > 10^{-8}$, and then $L$ ends with the
-      floating point $x$, and otherwise $f$ is $0$, and $L$ ends with the floating point $y$.
-      This can happen if rounding fails at every scale tried, if $y$ cannot be
-      rationalized, or if the LP solver {\tt glpk} stops without solving the problem
-      (its status is not checked, but any wrong answer fails the exact checks).  It can also
-      happen when the cone is very thin.  Here the cone $\{(x_1,x_2) \mid (N-1) x_2 \leq x_1 \leq N x_2\}$
-      with $N = 10^9$ is full dimensional, but $t^*$ is at most about $1/(2N)$, below the tolerance,
-      and there is no $y$, since $A$ is invertible.
-    Example
-      N = 10^9;
-      A = matrix {{1,-N}, {-1,N-1}}
-      coneInteriorLatticePoint A
-    Text
-      A heft vector for a list of degrees @TT "degs"@ is $-v$, if
-      @TT "coneInteriorLatticePoint matrix degs"@ is $\{$@TO "true"@$, v\}$.  This is how the new
-      version of @TO "findHeft (LP version)"@ works.  That function falls back to the
-      Fourier-Motzkin algorithm when the answer is $\{$@TO "null"@$, L\}$.
-  Caveat
-    The entries of $A$ (after clearing denominators, for a matrix over $\QQ$) must fit in a
-    32-bit integer, i.e. have absolute value less than $2^{31}$, or an error is given.
-  SeeAlso
-    "findHeft (LP version)"
-    "Macaulay2Doc::heft vectors"
-///
-
 -- This documents the new findHeft in MyPolyhedra.m2, which replaces Core's version
 -- while StringTorics is loaded.  It has a string key, since Core's findHeft is already
 -- documented in Macaulay2Doc (and help findHeft would show that node).  Plan: when the
@@ -550,17 +459,15 @@ doc ///
       findHeft({{1,0}, {0,1}}, DegreeGroup => coker matrix {{0}, {2}})
     Text
       If every degree has positive (or every degree has negative) first entry, the answer
-      is $\{1,0,\ldots,0\}$ (or $\{-1,0,\ldots,0\}$).  Otherwise, @TT "findHeft"@ solves a
-      linear program with the LP solver {\tt glpk}, in floating point (using
-      @TO coneInteriorLatticePoint@).  Its answer is used
-      only after it has been checked exactly: a rounded interior point $v$ must satisfy
-      $d_i \cdot v < 0$ for every $i$ (and then $h = -v$), or, if there is no heft vector,
-      a rounded vector $y \geq 0$, not zero, must satisfy $\sum_i y_i d_i = 0$.
+      is $\{1,0,\ldots,0\}$ (or $\{-1,0,\ldots,0\}$).  Otherwise, @TT "findHeft"@ calls
+      @TO "EnginePolyhedra::engineConeLatticeInteriorPoint"@ on the matrix whose rows are the
+      degrees.  It solves a linear program in floating point, with the LP solver {\tt GLPK}, and
+      its answer is checked exactly: either a lattice point $h$ with $d_i \cdot h > 0$ for every $i$,
+      or, if there is no heft vector, a vector $y \geq 0$, not zero, with $\sum_i y_i d_i = 0$.
+      The entries of the degrees may be arbitrarily large integers.
 
-      If the answer of the LP solver cannot be made exact in this way (for example, if
-      rounding fails at every scale tried, if the vector $y$ cannot be rationalized, or if
-      the LP solver {\tt glpk} stops without solving the problem), then the linear program is
-      inconclusive,
+      If the answer of the linear program cannot be made exact (this should be rare), the linear
+      program is inconclusive,
       and @TT "findHeft"@ falls back to the Fourier-Motzkin algorithm, as in Core's version.
       That algorithm can take a very long time and much memory when $r$ is large (more than 8
       minutes and 2 GB for one Kreuzer-Skarke example with $r = 300$).  A heft vector it finds
@@ -568,17 +475,11 @@ doc ///
       there is none (see the Caveat), so @TT "findHeft"@ gives an error rather than returning
       @TO "null"@.  With @TO "debugLevel"@ $> 0$, a message reports the fallback.
 
-      Here the cone of degrees is so thin that the linear program is inconclusive; see
-      @TO coneInteriorLatticePoint@.
+      Here the cone of degrees is so thin that the linear program is inconclusive, and the
+      heft vector comes from the Fourier-Motzkin algorithm.
     Example
       N = 10^9;
       findHeft {{1,-N}, {-1,N-1}}
-    Text
-      The LP code needs the entries of the degrees to fit in a 32-bit integer.  If some entry
-      has absolute value $2^{31}$ or more, the linear program is skipped, and the
-      Fourier-Motzkin algorithm is used directly.
-    Example
-      findHeft {{-2^31,1}, {1,1}}
     Text
       This is much faster than the Fourier-Motzkin method of Core's @TO "Macaulay2Doc::findHeft"@
       when $r$ is large, and gives heft vectors with much smaller entries.  For the degrees
@@ -594,14 +495,15 @@ doc ///
     rays, when the rays or intermediate values do not fit in 64 bits; this can happen even
     when all entries of the degrees are less than $2^{30}$.  For example, for the degrees
     $\{\{-2^{40},1\}, \{1,1\}, \{3,2^{35}\}\}$, Core's version returns @TO "null"@, although
-    $\{0,1\}$ is a heft vector.  This version gives an error instead, whenever the
-    Fourier-Motzkin fallback finds no heft vector, even if in fact none exists.  So
+    $\{0,1\}$ is a heft vector.  This version finds that heft vector with the linear program,
+    and when the linear program is inconclusive and the Fourier-Motzkin fallback finds no heft
+    vector, it gives an error, even if in fact none exists.  So
     @TO "null"@ is returned only when it is certified (by the linear program, or by the
     quick checks).
 
   SeeAlso
     "Macaulay2Doc::findHeft"
-    coneInteriorLatticePoint
+    "EnginePolyhedra::engineConeLatticeInteriorPoint"
     "Macaulay2Doc::heft vectors"
     "Macaulay2Doc::heft"
 ///

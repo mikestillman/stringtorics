@@ -60,7 +60,6 @@ export {
     ---------------------------------------------------------------------------
     "boundedLatticePoints",
     "latticePointsNormaliz",
-    "coneInteriorLatticePoint",
     -- options for (some of) these
     "Bound",
     "NodeLimit",
@@ -367,7 +366,7 @@ protect Bound
 protect NodeLimit
 importFrom_"Core" { "rawGVInvariants", "raw",
     "rawLatticePoints", "rawLatticePointsNormaliz",
-    "rawConeInteriorPoint", "rawFourierMotzkin",
+    "rawFourierMotzkin",
     "checkHeft", "zeroTorsion", "isListOfListsOfIntegers" -- for findHeft in MyPolyhedra.m2
     }
 

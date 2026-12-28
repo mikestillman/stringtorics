@@ -109,7 +109,7 @@ twoFaceInequalities(ReflexivePolytope, List) := Matrix => (Q, tri) -> (
 --   Q: a 4-dimensional ReflexivePolytope;
 --   h: a list of integers, one height for each element of rays Q, in the open cones of
 --      twoFaceInequalities of a fine triangulation of each 2-face (e.g. a solution of the stacked
---      inequalities, from coneInteriorLatticePoint).
+--      inequalities, from engineConeLatticeInteriorPoint).
 --   Returns a fine regular star triangulation T of rays Q (+ the origin), as a Triangulation on
 --   raysMatrix Q (as findAllFRSTs Q), whose restriction to each 2-face is the one given by h.
 --   T is regularStarFan(raysMatrix Q, h) (Triangulations, computed in the engine): the cones

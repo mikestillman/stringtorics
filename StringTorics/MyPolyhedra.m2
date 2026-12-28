@@ -76,110 +76,12 @@ normalizLatticePoints(Matrix, Matrix) := Matrix => (A, b) -> (
     )
 
 
--- coneInteriorLatticePoint A
---   A: m x n matrix over ZZ (or QQ); each ROW is an inequality A_i x <= 0
---     of the cone C = {x in RR^n | A x <= 0}.
---   Decides whether C is strictly feasible, i.e. whether there is x with
---   A x < 0 in every row (equivalently: C is full dimensional and A has no
---   zero row).  "Interior" here always means this: it depends on A, not just
---   on the set C.  E.g. for n = 0 and m > 0 the answer is false, although
---   C = RR^0 is open in RR^0.
---   Uses an LP (rawConeInteriorPoint, via glpk) in floating
---   point, then rounds, and verifies the answer exactly over ZZ.
---   Returns one of
---     {true,  v}  v in ZZ^n (a list), A v < 0 in every row.  If m > 0, then
---                 gcd(v) = 1; if m = 0, then v = 0 (and v = {} if n = 0).
---     {false, y}  y in ZZ^m (a list), y >= 0, y != 0, y^T A = 0 (Gordan
---                 certificate: no x has A x < 0).
---     {null,  r}  the LP's floating answer could not be made exact;
---                 r is the raw list {flag, tStar, ...} from rawConeInteriorPoint.
---   Only {true,_} and {false,_} are certified; {null,_} is a numerical failure.
--- For heft vectors: if degs are the degrees (a list of lists), then
---   coneInteriorLatticePoint matrix degs = {true, v} means -v is a heft vector.
-
--- private helpers (cilp: coneInteriorLatticePoint helper functions)
-cilpExactInterior := (A, x, tStar) -> (
-    -- A: matrix over ZZ, x: list of RR with A x <= -tStar, tStar > 0.
-    -- With v = x/tStar, A v <= -1, so A round(s v) <= -s + |A_i|_1/2 < 0
-    -- once s > max_i |A_i|_1/2 (ignoring floating error).
-    v := apply(x, a -> a/tStar);
-    B := 1 + (max apply(entries A, r -> sum(r, abs))) // 2;
-    scales := join(toList(1 .. min(B, 20)), {B, 2*B, 4*B});
-    for s in scales do (
-        w := apply(v, a -> round(s*a));
-        if all(flatten entries(A * transpose matrix{w}), a -> a < 0) then (
-            g := abs gcd w;  -- abs: gcd {-3} is -3 in Macaulay2
-            if debugLevel > 0 then
-                << "-- coneInteriorLatticePoint: scale " << s << " (bound " << B << ")" << endl;
-            return apply(w, a -> a // g)
-            )
-        );
-    null)
-
-cilpExactCertificate := (A, y) -> (
-    -- A: m x n matrix over ZZ, y: list of RR, y >= 0, y^T A ~ 0.
-    -- Returns z in ZZ^m, z >= 0, z != 0, z^T A == 0 exactly, or null.
-    m := numRows A;
-    isCert := z -> z =!= null and all(z, a -> a >= 0) and any(z, a -> a > 0)
-                  and matrix{z} * A == 0;
-    ymax := max y;
-    if ymax <= 0 then return null;
-    S := positions(y, a -> a > 1e-9 * ymax);
-    expand := zS -> (
-        h := hashTable apply(#S, i -> S#i => zS#i);
-        apply(m, i -> if h#?i then h#i else 0));
-    -- (a) the kernel of A_S^T is usually 1-dimensional (y is an LP vertex).
-    K := syz transpose A^S;
-    if numColumns K == 1 then (
-        k := flatten entries K;
-        if all(k, a -> a < 0) then k = - k;
-        z := expand k;
-        if isCert z then (g := abs gcd z; return apply(z, a -> a // g))
-        );
-    -- (b) otherwise, rationalize y_S directly.
-    ymin := min apply(S, i -> y#i);
-    for d from 1 to 1000 do (
-        zS := apply(S, i -> round(d * y#i / ymin));
-        z := expand zS;
-        if isCert z then (g := abs gcd z; return apply(z, a -> a // g))
-        );
-    null)
-
-coneInteriorLatticePoint = method()
-coneInteriorLatticePoint Matrix := List => A -> (
-    R := ring A;
-    if R === QQ then (
-        -- scale each row by a positive integer; this does not change the cone.
-        A = matrix apply(entries A, r -> (
-                d := lcm apply(r, a -> denominator a);
-                apply(r, a -> lift(d*a, ZZ))))
-        )
-    else if R =!= ZZ then error "coneInteriorLatticePoint: expected a matrix over ZZ or QQ";
-    m := numRows A;
-    n := numColumns A;
-    -- edge cases: (glpk aborts M2 on a 0-row problem)
-    if m == 0 then return {true, toList(n : 0)};
-    if n == 0 then return {false, {1} | toList(m-1 : 0)};
-    resp := flatten entries map(RR, rawConeInteriorPoint raw A);
-    tStar := resp#1;
-    vec := drop(resp, 2);
-    result := if resp#0 == 1 then (
-        v := cilpExactInterior(A, vec, tStar);
-        if v =!= null then {true, v}
-        )
-    else (
-        y := cilpExactCertificate(A, vec);
-        if y =!= null then {false, y}
-        );
-    if result === null then {null, resp} else result
-    )
-
 -- findHeft: TEMPORARY replacement of Core's findHeft (Macaulay2/m2/monoids.m2).
 -- Loading StringTorics installs this method for (findHeft, List), replacing Core's;
 -- ring creation (via Core's processHeft) and basis then use it too.
--- Same options, checks and quick cases as Core's version, but uses the LP in
--- coneInteriorLatticePoint instead of Fourier-Motzkin, which takes very long on
--- degree matrices of rank ~100 or more, and gives heft vectors with huge entries.
+-- Same options, checks and quick cases as Core's version, but uses the LP
+-- engineConeLatticeInteriorPoint (EnginePolyhedra) instead of Fourier-Motzkin, which takes
+-- very long on degree matrices of rank ~100 or more, and gives heft vectors with huge entries.
 -- Falls back to Fourier-Motzkin only when the LP answer cannot be certified.
 -- Plan: move this into Core.
 -- TODO (when this moves into Core): add an option Strategy to findHeft:
@@ -204,24 +106,17 @@ findHeft List := opts -> degs -> (
     if degrk === 1 then return if all(degs, d -> d#0 > 0) then {1} else if all(degs, d -> d#0 < 0) then {-1};
     if all(degs, d -> d#0 > 0) then return splice {  1, degrk-1:0 };
     if all(degs, d -> d#0 < 0) then return splice { -1, degrk-1:0 };
-    -- we need v with d . v < 0 for every degree d; then -v is a heft vector.
+    -- we need v with d . v > 0 for every degree d: a heft vector.
     -- The torsion columns of degs are now zero, so the LP may put anything in
     -- those entries of v; set them to 0, then make the
-    -- result primitive again.  It is nonzero: A v < 0 involves only the free entries.
-    -- The LP code (rawConeInteriorPoint) needs entries that fit in a C int;
-    -- if they don't, skip the LP and use Fourier-Motzkin.
-    lpOK := all(degs, d -> all(d, a -> abs a < 2^31));
-    if lpOK then (
-        r := coneInteriorLatticePoint matrix degs;
-        if r#0 === true then (
-            hv := apply(r#1, ones, (a, o) -> - a * o);
-            gv := gcd hv;
-            return apply(hv, a -> a // gv));
-        if r#0 === false then return null; -- certified: no heft vector exists
-        );
-    if debugLevel > 0 then
-        << "-- findHeft: " << (if lpOK then "LP inconclusive" else "entries too large for the LP")
-        << ", using Fourier-Motzkin" << endl;
+    -- result primitive again.  It is nonzero: d . v > 0 involves only the free entries.
+    r := engineConeLatticeInteriorPoint matrix degs;
+    if r#0 === true then (
+        hv := apply(r#1, ones, (a, o) -> a * o);
+        gv := abs gcd hv;
+        return apply(hv, a -> a // gv));
+    if r#0 === false then return null; -- certified: no heft vector exists
+    if debugLevel > 0 then << "-- findHeft: LP inconclusive, using Fourier-Motzkin" << endl;
     -- Only a heft vector that passes checkHeft is returned from here.  Failing the check
     -- (or no rays at all) is how Core's version says "no heft vector", but it is not a
     -- certificate: rawFourierMotzkin (normaliz, without BigInt) can return wrong extreme
@@ -232,9 +127,8 @@ findHeft List := opts -> degs -> (
     if heftvec =!= 0 then (
         if (g := gcd heftvec) > 1 then heftvec = apply(heftvec, h -> h // g);
         if checkHeft(degs, heftvec) then return heftvec);
-    error("findHeft: could not decide whether a heft vector exists: ",
-        if lpOK then "the linear program was inconclusive" else "the entries are too large for the linear program",
-        ", and the Fourier-Motzkin result is not a heft vector (it may be wrong for large entries)"))
+    error("findHeft: could not decide whether a heft vector exists: the linear program was inconclusive, ",
+        "and the Fourier-Motzkin result is not a heft vector (it may be wrong for large entries)"))
 
 -- Our plan: stash into a Polyhedron, the information here
 protect TCILatticePointList
