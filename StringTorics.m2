@@ -30,11 +30,12 @@ newPackage(
             }
         )
 
--- This branch (stringtorics-26.12) uses Triangulations 0.7 or later: the development version
--- (an M2 worktree; a PR to M2 is planned), not the one in M2 1.26.11 (0.6).
+-- This branch (stringtorics-26.12) uses Triangulations 0.8 or later: the development version
+-- (an M2 worktree; a PR to M2 is planned), not the one in M2 1.26.11 (0.6).  0.8 is the first
+-- version that uses EnginePolyhedra (twoFaceSearch and findHeft need its engine* functions).
 -- To use it before it is in an M2 release: installPackage("Triangulations", FileName => ...).
 -- Branch main works with the released Triangulations.
-needsTriangulationsVersion := "0.7"
+needsTriangulationsVersion := "0.8"
 if (
     v := apply(separate("\\.", (options Triangulations).Version), value);
     w := apply(separate("\\.", needsTriangulationsVersion), value);
