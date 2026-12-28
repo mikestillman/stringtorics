@@ -24,10 +24,11 @@ export {
     "cytoolsPython",
     "setCYToolsPython",
     "cytoolsAvailable",
+    "stopCYTools",
     -- CYTools functions
     "cytoolsTwoFaceInequivalentFRSTs",
     -- option names
-    "Python"
+    "PythonExecutable"
     }
 
 ------------------------------------------------------------------------
@@ -35,7 +36,7 @@ export {
 --
 -- CYTools is a Python package, usually installed in a conda environment.
 -- We need the python executable of that environment.  It is, in order:
---   1. the Python option of the function called (if not null),
+--   1. the PythonExecutable option of the function called (if not null),
 --   2. the one set by setCYToolsPython,
 --   3. the "python" entry of the package configuration (if not ""),
 --   4. the first of pythonCandidates() that can import cytools.
@@ -68,7 +69,7 @@ findCYToolsPython = () -> (
     py := select(1, pythonCandidates(), canImportCYTools);
     cytoolsState#"found" = if #py == 0 then null else first py)
 
--- the python to use, or null if there is none; opt is the value of a Python option
+-- the python to use, or null if there is none; opt is the value of a PythonExecutable option
 cytoolsPythonOrNull = opt -> (
     if opt =!= null then opt
     else if cytoolsState#?"set" then cytoolsState#"set"
@@ -98,71 +99,143 @@ cytoolsAvailable = () -> (
 ------------------------------------------------------------------------
 -- Running CYTools
 --
--- runCYTools(py, script, input): runs the Python code `script` with `py`.
--- The script reads its input, a JSON object, from the file named by sys.argv[1],
--- and writes its answer, also JSON, to the file named by sys.argv[2].
--- Returns the answer, as a Macaulay2 value (via fromJSON).  If Python fails,
--- the error message is its standard error.
+-- One Python process for each Python executable, started when first needed
+-- and kept for the session (stopCYTools ends them).  It imports CYTools once.
+-- Requests and replies are JSON objects, one per line:
+--   request {"id": k, "op": name, ...arguments}  ->  reply {"id": k, "result": ...}
+--   or {"id": k, "error": the Python traceback}.
+-- The process writes the protocol to its original standard output; everything
+-- else written there (by CYTools, or programs it runs) goes to standard error,
+-- which is a log file.  Replies with an older id (from a request interrupted
+-- by control-C) are skipped.
+--
+-- To add a CYTools function: a handler in cytoolsServerScript (registered in
+-- `handlers`), and a Macaulay2 function calling cytoolsRequest.
 ------------------------------------------------------------------------
 
-runCYTools = method()
-runCYTools(String, String, HashTable) := (py, script, input) -> (
+cytoolsServerScript = ///
+import json, os, sys, time, traceback
+proto = os.fdopen(os.dup(1), "w")
+os.dup2(2, 1)
+sys.stdout = sys.stderr
+import cytools
+from cytools import Polytope
+
+# {"vertices": list of points} -> {"points": the nonzero points used, in CYTools' order;
+# "fans": for each FRST, its simplices without the origin (CYTools' point 0), as
+# 0-based indices into "points"; "seconds": the time of ntfe_frsts alone}
+def ntfe(req):
+    p = Polytope(req["vertices"])
+    if not p.is_reflexive():
+        raise ValueError("the polytope is not reflexive")
+    pts = p.points()
+    if any(pts[0]):
+        raise ValueError("CYTools' first point is not the origin")
+    t0 = time.perf_counter()
+    ts = p.ntfe_frsts()
+    secs = time.perf_counter() - t0
+    fans = []
+    for t in ts:
+        if not (t.points() == pts).all():
+            raise ValueError("a triangulation is on other points than the polytope")
+        cones = []
+        for s in t.simplices():
+            s = [int(j) for j in s]
+            if 0 not in s:
+                raise ValueError("a triangulation is not star with respect to the origin")
+            cones.append(sorted(j - 1 for j in s if j != 0))
+        fans.append(sorted(cones))
+    return {"points": [[int(x) for x in q] for q in pts[1:]], "fans": fans, "seconds": secs}
+
+handlers = {"ntfe": ntfe}
+
+proto.write(json.dumps({"ready": True}) + "\n")
+proto.flush()
+for line in sys.stdin:
+    req = json.loads(line)
+    try:
+        ans = {"id": req["id"], "result": handlers[req["op"]](req)}
+    except Exception:
+        ans = {"id": req["id"], "error": traceback.format_exc()}
+    proto.write(json.dumps(ans) + "\n")
+    proto.flush()
+///
+
+-- cytoolsServers#py: a MutableHashTable with keys "file" (from openInOut), "log" (the
+-- process's standard error), "buffer" (text read but not yet used), "nextId"
+cytoolsServers = new MutableHashTable
+
+-- the last lines of a file, for error messages
+fileTail = (fn, n) -> (
+    if not fileExists fn then return "";
+    L := lines get fn;
+    concatenate between(newline, drop(L, max(0, #L - n))))
+
+-- the process has stopped: forget it, and give an error with the end of its log
+cytoolsDied = S -> (
+    remove(cytoolsServers, S#"python");
+    error("the CYTools process (" | S#"python" | ") stopped; the end of its log " | S#"log" | ":" | newline
+        | fileTail(S#"log", 20)))
+
+-- the next line from the process (without the newline), or null at end of file
+cytoolsReadLine = S -> (
+    f := S#"file";
+    chunks := new MutableList from {S#"buffer"};
+    while not match("\n", chunks#(#chunks - 1)) do (
+        c := read f;
+        if c === "" and atEndOfFile f then (S#"buffer" = concatenate toList chunks; return null);
+        chunks#(#chunks) = c);
+    text := concatenate toList chunks;
+    i := (first regex("\n", text))#0;
+    S#"buffer" = substring(text, i + 1);
+    substring(text, 0, i))
+
+startCYTools = method()
+startCYTools String := MutableHashTable => py -> (
     base := temporaryFileName();
-    scriptFile := base | ".py";
-    inFile := base | "-in.json";
-    outFile := base | "-out.json";
-    errFile := base | "-err.txt";
-    scriptFile << script << close;
-    inFile << toJSON input << close;
-    cmd := shellQuote py | " -I " | scriptFile | " " | inFile | " " | outFile | " 2> " | errFile;
-    if debugLevel > 0 then printerr cmd;
-    ret := run cmd;
-    if ret != 0 then error("CYTools (" | py | ") failed:" | newline | get errFile);
-    answer := fromJSON get outFile;
-    scan({scriptFile, inFile, outFile, errFile}, f -> if fileExists f then removeFile f);
-    answer)
+    script := base | "-cytools-server.py";
+    script << cytoolsServerScript << close;
+    S := new MutableHashTable from {"python" => py, "log" => base | "-cytools.log", "buffer" => "", "nextId" => 0};
+    S#"file" = openInOut("!" | shellQuote py | " -I " | script | " 2> " | S#"log");
+    cytoolsServers#py = S;
+    line := cytoolsReadLine S;
+    if line === null then cytoolsDied S;
+    if debugLevel > 0 then printerr("CYToolsInterface: started " | py | ", log " | S#"log");
+    S)
+
+-- cytoolsRequest(py, op, args): sends the request op, with the arguments in the hash table
+-- args, to the process for py (starting it if needed), and returns the result
+cytoolsRequest = method()
+cytoolsRequest(String, String, HashTable) := (py, op, args) -> (
+    S := if cytoolsServers#?py then cytoolsServers#py else startCYTools py;
+    id := S#"nextId";
+    S#"nextId" = id + 1;
+    req := toJSON merge(args, hashTable {"id" => id, "op" => op}, last);
+    try (S#"file" << req << endl << flush) else cytoolsDied S;
+    while true do (
+        line := cytoolsReadLine S;
+        if line === null then cytoolsDied S;
+        r := fromJSON line;
+        if r#"id" == id then (
+            if r#?"error" then (
+                tb := select(lines r#"error", l -> match("[^[:space:]]", l));
+                error("CYTools: " | (if debugLevel > 0 then r#"error" else last tb)));
+            return r#"result")))
+
+stopCYTools = () -> (
+    scan(values cytoolsServers, S -> try closeOut S#"file");
+    scan(keys cytoolsServers, k -> remove(cytoolsServers, k)))
 
 ------------------------------------------------------------------------
 -- cytoolsTwoFaceInequivalentFRSTs
 ------------------------------------------------------------------------
 
--- Input: {"vertices": list of points}.  Output: {"points": the nonzero points used, in
--- CYTools' order; "fans": for each FRST, its simplices without the origin (CYTools' point 0),
--- as 0-based indices into "points"; "seconds": the time of ntfe_frsts alone}.
-ntfeScript = ///
-import json, sys, time
-from cytools import Polytope
-inp = json.load(open(sys.argv[1]))
-p = Polytope(inp["vertices"])
-if not p.is_reflexive():
-    sys.exit("the polytope is not reflexive")
-pts = p.points()
-if any(pts[0]):
-    sys.exit("CYTools' first point is not the origin")
-t0 = time.perf_counter()
-ts = p.ntfe_frsts()
-secs = time.perf_counter() - t0
-fans = []
-for t in ts:
-    if not (t.points() == pts).all():
-        sys.exit("a triangulation is on other points than the polytope")
-    cones = []
-    for s in t.simplices():
-        s = [int(j) for j in s]
-        if 0 not in s:
-            sys.exit("a triangulation is not star with respect to the origin")
-        cones.append(sorted(j - 1 for j in s if j != 0))
-    fans.append(sorted(cones))
-json.dump({"points": [[int(x) for x in q] for q in pts[1:]], "fans": fans, "seconds": secs},
-          open(sys.argv[2], "w"))
-///
-
-cytoolsTwoFaceInequivalentFRSTs = method(Options => {Python => null})
+cytoolsTwoFaceInequivalentFRSTs = method(Options => {PythonExecutable => null})
 cytoolsTwoFaceInequivalentFRSTs Matrix := List => opts -> V -> (
     if ring V =!= ZZ then error "cytoolsTwoFaceInequivalentFRSTs: expected a matrix over ZZ";
     if numRows V != 4 then error "cytoolsTwoFaceInequivalentFRSTs: expected the vertices of a 4-dimensional polytope";
-    py := if opts.Python =!= null then opts.Python else cytoolsPython();
-    answer := runCYTools(py, ntfeScript, hashTable {"vertices" => entries transpose V});
+    py := if opts.PythonExecutable =!= null then opts.PythonExecutable else cytoolsPython();
+    answer := cytoolsRequest(py, "ntfe", hashTable {"vertices" => entries transpose V});
     if debugLevel > 0 then printerr("cytoolsTwoFaceInequivalentFRSTs: CYTools ntfe_frsts took " | toString answer#"seconds" | " s");
     A := transpose matrix answer#"points";
     apply(answer#"fans", F -> triangulation(A, F)))
@@ -199,11 +272,13 @@ doc ///
           {TO cytoolsTwoFaceInequivalentFRSTs, " -- the 2-face inequivalent fine regular star triangulations of a reflexive polytope"},
           {TO cytoolsPython, " -- the Python executable used"},
           {TO setCYToolsPython, " -- choose the Python executable"},
-          {TO cytoolsAvailable, " -- whether CYTools can be used"}
+          {TO cytoolsAvailable, " -- whether CYTools can be used"},
+          {TO stopCYTools, " -- end the Python processes running CYTools"}
           }@
   Caveat
-    Each call starts a new Python process, which imports CYTools (about half a second).
-    Data is passed in JSON files.
+    The first call starts a Python process, which imports CYTools (about half a second).
+    It is kept for the rest of the session, and later calls use it; see @TO stopCYTools@.
+    Data is passed as JSON text.
 ///
 
 doc ///
@@ -219,7 +294,7 @@ doc ///
   Description
     Text
       The Python executable is, in order:
-      the {\tt Python} option of the function called, if given;
+      the {\tt PythonExecutable} option of the function called, if given;
       the one set by @TO setCYToolsPython@;
       the {\tt "python"} entry of the package's configuration, if it is not empty
       (it can be set in the file {\tt init-CYToolsInterface.m2} in the
@@ -259,7 +334,7 @@ doc ///
   Description
     Text
       From now on in this session, CYTools is run with {\tt py}, unless a function is given
-      the option {\tt Python}.  An error is raised if {\tt py} cannot import {\tt cytools}.
+      the option {\tt PythonExecutable}.  An error is raised if {\tt py} cannot import {\tt cytools}.
     Example
       setCYToolsPython cytoolsPython()
   SeeAlso
@@ -285,10 +360,41 @@ doc ///
 
 doc ///
   Key
+    stopCYTools
+  Headline
+    end the Python processes running CYTools
+  Usage
+    stopCYTools()
+  Consequences
+    Item
+      every Python process started by this package is ended
+  Description
+    Text
+      The first function call that needs CYTools starts a Python process (with the executable given
+      by @TO cytoolsPython@, or by the option {\tt PythonExecutable}), which imports CYTools.  The
+      process is kept, and later calls use it, so CYTools is imported only once.  There is one
+      process for each Python executable used.
+
+      After {\tt stopCYTools()}, the next call starts a new process.  This is useful after the
+      CYTools installation has changed, or after a computation was interrupted (with control-C):
+      the process then goes on with the interrupted computation, and the next call waits for it.
+      Processes also end when Macaulay2 exits.
+
+      If a process stops by itself, the error message shows the end of its log (its standard
+      error output), and the next call starts a new one.
+    Example
+      stopCYTools()
+  SeeAlso
+    cytoolsPython
+    cytoolsTwoFaceInequivalentFRSTs
+///
+
+doc ///
+  Key
     cytoolsTwoFaceInequivalentFRSTs
     (cytoolsTwoFaceInequivalentFRSTs, Matrix)
-    [cytoolsTwoFaceInequivalentFRSTs, Python]
-    Python
+    [cytoolsTwoFaceInequivalentFRSTs, PythonExecutable]
+    PythonExecutable
   Headline
     the 2-face inequivalent FRSTs of a reflexive polytope, computed by CYTools
   Usage
@@ -296,7 +402,7 @@ doc ///
   Inputs
     V:Matrix
       over $\ZZ$, with 4 rows, whose columns are the vertices of a reflexive polytope $P$
-    Python => String
+    PythonExecutable => String
       the Python executable to use; if @TO null@ (the default), the one given by @TO cytoolsPython@
   Outputs
     :List
@@ -370,10 +476,30 @@ TEST ///
   if cytoolsAvailable() then (
       assert(try (cytoolsTwoFaceInequivalentFRSTs matrix {{1,0},{0,1}}; false) else true);
       assert(try (cytoolsTwoFaceInequivalentFRSTs(matrix {{1,0,0,0},{0,1,0,0},{0,0,1,0},{0,0,0,1}} ** QQ); false) else true);
-      -- not reflexive: twice the simplex of P^4
+      -- not reflexive: twice the simplex of P^4.  The error comes from Python ...
       V = 2 * transpose matrix {{1,0,0,0}, {0,1,0,0}, {0,0,1,0}, {0,0,0,1}, {-1,-1,-1,-1}};
-      assert(try (cytoolsTwoFaceInequivalentFRSTs V; false) else true));
-  assert(try (setCYToolsPython "/nonexistent/python"; false) else true)
+      assert(try (cytoolsTwoFaceInequivalentFRSTs V; false) else true);
+      -- ... and the process is still usable afterwards
+      assert(#cytoolsTwoFaceInequivalentFRSTs(V // 2) == 1));
+  assert(try (setCYToolsPython "/nonexistent/python"; false) else true);
+  assert(try (cytoolsTwoFaceInequivalentFRSTs(id_(ZZ^4), PythonExecutable => "/nonexistent/python"); false) else true)
+///
+
+TEST ///
+  -- one process for the session; stopCYTools ends it, and the next call starts a new one
+  debug CYToolsInterface -- for cytoolsServers; before the block below is parsed
+  if cytoolsAvailable() then (
+      V = transpose matrix {{1,0,0,0}, {0,1,0,0}, {0,0,1,0}, {0,0,0,1}, {-1,-1,-1,-1}};
+      py = cytoolsPython();
+      assert(#cytoolsTwoFaceInequivalentFRSTs V == 1);
+      S = cytoolsServers#py;
+      assert(#cytoolsTwoFaceInequivalentFRSTs(V, PythonExecutable => py) == 1);
+      assert(cytoolsServers#py === S); -- the same process
+      stopCYTools();
+      assert(#keys cytoolsServers == 0);
+      assert(#cytoolsTwoFaceInequivalentFRSTs V == 1);
+      assert(cytoolsServers#py =!= S);
+      stopCYTools())
 ///
 
 end--
