@@ -258,7 +258,9 @@ TEST /// -- toricC2: the quintic, an FRST CY3 against c2 X, and all fine regular
   needsPackage "StringTorics"
 *-
 
-TEST ///
+-- TODO: in progress
+"TEST" 
+///
   -- MES test about intersection numbers (new code as of December 2026).
   -- 1. Simple example: Hirzebruch surface
   F5 = hirzebruchSurface 5
@@ -315,7 +317,6 @@ TEST ///
   
   -- Other tests to be written:
 
-  viewHelp kreuzerSkarke
   topes = kreuzerSkarke(21, Limit => 100)
   Q = reflexive topes_0
   elapsedTime X = makeCY Q

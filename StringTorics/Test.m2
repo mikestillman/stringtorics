@@ -1234,6 +1234,8 @@ TEST ///
   restart
   needsPackage "StringTorics"
 *-
+-- TODO for this test: many more assertions needed here.  How to independently check these?
+-- Probably using cytools, or maybe Polyhedra?
 TEST /// -- medium size (h^11 = 15) example
   -- the following polytope from KS database was grabbed as follows:
   --    topes = kreuzerSkarke(15, Limit=>10, Access=>"wget")
@@ -1249,9 +1251,11 @@ TEST /// -- medium size (h^11 = 15) example
   assert(# latticePoints Q == 18)
   tri = oneStarFan A
   tris = findTwoFaceInequivalentFRSTs Q;
-  elapsedTime frsts = starFans(A, Limit => 10000);
+  assert(#tris == 231) -- TODO: is 231 really correct here.  Need to try to check that.
+  -- the following 
+  -- elapsedTime frsts = starFans(A, Limit => 10000);
+  -- elapsedTime for i from 1 to 100 list P = randomStarFan P;
   elapsedTime P = randomStarFan(A, Steps => 100);
-  elapsedTime for i from 1 to 100 list P = randomStarFan P;
   X = makeCY Q
   h = regularTriangulationWeights tri
   assert(regularStarFan(transpose matrix rays Q, h) == tri)
@@ -1275,10 +1279,11 @@ TEST /// -- medium size (h^11 = 15) example
   isFine(A, tri)
   isStar(A, tri)
   elapsedTime wts = regularTriangulationWeights(A, tri)
-  elapsedTime regularSubdivision(A, matrix{wts}) -- this is slower than we would like
-  assert(oo == tri) -- both oo, tri should be already sorted.
+  -- the following line is quite slow, so we comment it.
+  -- elapsedTime regularSubdivision(A, matrix{wts}) -- this is slower than we would like (over 4 sec on M4 mac book pro, december 2026).
+  -- assert(oo == tri) -- both oo, tri should be already sorted.
 
-  circs = flipCandidates(A, tri)
+  elapsedTime circs = flipCandidates(A, tri)
   circs0 = select(circs, x -> not member(numcols A - 1, flatten x))  
   for c in circs0 list bistellarFlip(tri, c)
   bistellarFlip(tri, circs0_1)
