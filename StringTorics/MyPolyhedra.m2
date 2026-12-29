@@ -80,7 +80,7 @@ normalizLatticePoints(Matrix, Matrix) := Matrix => (A, b) -> (
 -- Loading StringTorics installs this method for (findHeft, List), replacing Core's;
 -- ring creation (via Core's processHeft) and basis then use it too.
 -- Same options, checks and quick cases as Core's version, but uses the LP
--- engineConeLatticeInteriorPoint (EnginePolyhedra) instead of Fourier-Motzkin, which takes
+-- engineConeInteriorLatticePoint (EnginePolyhedra) instead of Fourier-Motzkin, which takes
 -- very long on degree matrices of rank ~100 or more, and gives heft vectors with huge entries.
 -- Falls back to Fourier-Motzkin only when the LP answer cannot be certified.
 -- Plan: move this into Core.
@@ -114,7 +114,7 @@ findHeft List := opts -> degs -> (
     -- skip the LP and use Fourier-Motzkin.
     lpOK := all(degs, d -> all(d, a -> abs a < 2^63));
     if lpOK then (
-        r := engineConeLatticeInteriorPoint matrix degs;
+        r := engineConeInteriorLatticePoint matrix degs;
         if r#0 === true then (
             hv := apply(r#1, ones, (a, o) -> a * o);
             gv := abs gcd hv;

@@ -460,7 +460,7 @@ doc ///
     Text
       If every degree has positive (or every degree has negative) first entry, the answer
       is $\{1,0,\ldots,0\}$ (or $\{-1,0,\ldots,0\}$).  Otherwise, @TT "findHeft"@ calls
-      @TO "EnginePolyhedra::engineConeLatticeInteriorPoint"@ on the matrix whose rows are the
+      @TO "EnginePolyhedra::engineConeInteriorLatticePoint"@ on the matrix whose rows are the
       degrees.  It solves a linear program in floating point, with the LP solver {\tt GLPK}, and
       its answer is checked exactly: either a lattice point $h$ with $d_i \cdot h > 0$ for every $i$,
       or, if there is no heft vector, a vector $y \geq 0$, not zero, with $\sum_i y_i d_i = 0$.
@@ -505,7 +505,7 @@ doc ///
 
   SeeAlso
     "Macaulay2Doc::findHeft"
-    "EnginePolyhedra::engineConeLatticeInteriorPoint"
+    "EnginePolyhedra::engineConeInteriorLatticePoint"
     "Macaulay2Doc::heft vectors"
     "Macaulay2Doc::heft"
 ///

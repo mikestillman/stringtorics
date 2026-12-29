@@ -109,7 +109,7 @@ twoFaceInequalities(ReflexivePolytope, List) := Matrix => (Q, tri) -> (
 --   Q: a 4-dimensional ReflexivePolytope;
 --   h: a list of integers, one height for each element of rays Q, in the open cones of
 --      twoFaceInequalities of a fine triangulation of each 2-face (e.g. a solution of the stacked
---      inequalities, from engineConeLatticeInteriorPoint).
+--      inequalities, from engineConeInteriorLatticePoint).
 --   Returns a fine regular star triangulation T of rays Q (+ the origin), as a Triangulation on
 --   raysMatrix Q (as findAllFRSTs Q), whose restriction to each 2-face is the one given by h.
 --   T is regularStarFan(raysMatrix Q, h) (Triangulations, computed in the engine): the cones
@@ -138,7 +138,7 @@ frstFromHeights(ReflexivePolytope, List) := Triangulation => (Q, h) -> (
 --   infeasible partial choices are found early), and a partial choice is only extended if its
 --   stacked inequalities M h > 0 are feasible.  One live LP (EnginePolyhedra's engineConeLP) holds the
 --   inequalities of the current path of the search: a child adds the rows of its FRT, and they are
---   deleted on return; each engineInteriorPoint starts from the previous solution.  Its answers are exact
+--   deleted on return; each engineConeInteriorLatticePoint starts from the previous solution.  Its answers are exact
 --   (an integer witness, or an exact certificate that there is none).  The witness h of a partial
 --   choice is kept: if it also satisfies the inequalities of the next FRT, no LP is needed.
 --   With debugLevel > 0, prints the number of LPs solved, how many were infeasible, and their times.
@@ -151,7 +151,7 @@ twoFaceSearch ReflexivePolytope := List => Q -> (
     -- a point h with z . h > 0 for every row z of C, or null if there is none
     feasible := () -> (
         nLP = nLP + 1;
-        (t, r) := if debugLevel > 0 then toSequence elapsedTiming engineInteriorPoint C else (0., engineInteriorPoint C);
+        (t, r) := if debugLevel > 0 then toSequence elapsedTiming engineConeInteriorLatticePoint C else (0., engineConeInteriorLatticePoint C);
         if r#0 === true then (tFeas = tFeas + t; r#1)
         else if r#0 === false then (nEmpty = nEmpty + 1; tEmpty = tEmpty + t; null)
         else error "twoFaceSearch: the cone LP failed"

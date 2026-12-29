@@ -40,7 +40,7 @@ TEST /// -- findHeft (the StringTorics replacement for Core's findHeft)
   assert(h =!= null and all(degs, d -> sum(d, h, times) > 0))
   -- entries too large for the LP (64-bit integers): Fourier-Motzkin is used instead
   degs = {{-2^70,1},{1,1},{3,5}};
-  assert(try (engineConeLatticeInteriorPoint matrix degs; false) else true)
+  assert(try (engineConeInteriorLatticePoint matrix degs; false) else true)
   h = findHeft degs;
   assert(h =!= null and all(degs, d -> sum(d, h, times) > 0))
   -- Fourier-Motzkin cannot certify that there is no heft vector: an error, not null
@@ -48,7 +48,7 @@ TEST /// -- findHeft (the StringTorics replacement for Core's findHeft)
   -- a cone so thin that the LP is inconclusive: the heft vector comes from Fourier-Motzkin
   N = 10^9;
   degs = {{1,-N},{-1,N-1}};
-  assert((engineConeLatticeInteriorPoint matrix degs)#0 === null)
+  assert((engineConeInteriorLatticePoint matrix degs)#0 === null)
   h = findHeft degs;
   assert(h =!= null and all(degs, d -> sum(d, h, times) > 0))
   -- ring creation uses this findHeft

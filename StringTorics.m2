@@ -30,12 +30,14 @@ newPackage(
             }
         )
 
--- This branch (stringtorics-26.12) uses Triangulations 0.8 or later: the development version
--- (an M2 worktree; a PR to M2 is planned), not the one in M2 1.26.11 (0.6).  0.8 is the first
--- version that uses EnginePolyhedra (twoFaceSearch and findHeft need its engine* functions).
+-- This branch (stringtorics-26.12) uses Triangulations 0.9 or later: the development version
+-- (an M2 worktree; a PR to M2 is planned), not the one in M2 1.26.11 (0.6).  0.9 is the first
+-- version that works with EnginePolyhedra's current API (engineConeInteriorLatticePoint; the
+-- older names, which 0.8 calls, are gone).  0.8 would load, but its engine calls would fail
+-- in the middle of a computation.
 -- To use it before it is in an M2 release: installPackage("Triangulations", FileName => ...).
 -- Branch main works with the released Triangulations.
-needsTriangulationsVersion := "0.8"
+needsTriangulationsVersion := "0.9"
 if (
     v := apply(separate("\\.", (options Triangulations).Version), value);
     w := apply(separate("\\.", needsTriangulationsVersion), value);
@@ -43,6 +45,15 @@ if (
     ) then error("StringTorics: needs Triangulations version ", needsTriangulationsVersion,
     " or later, but version ", (options Triangulations).Version, " is loaded, from ",
     Triangulations#"source file", ".  Install the development version, or use the main branch of StringTorics")
+
+-- TEMPORARY, for development only; remove before the PR.  StringTorics calls EnginePolyhedra
+-- directly (twoFaceSearch, findHeft), and EnginePolyhedra has no version bump for its API
+-- change, so check for the name itself.  This catches an M2 binary whose EnginePolyhedra
+-- is older than engine-polyhedra 862ecdf223 (e.g. the composite tagged composite-2026-12-28).
+if not (PackageDictionary#?"EnginePolyhedra"
+    and (value PackageDictionary#"EnginePolyhedra").Dictionary#?"engineConeInteriorLatticePoint")
+then error("StringTorics: needs an EnginePolyhedra with engineConeInteriorLatticePoint ",
+    "(engine-polyhedra 862ecdf223 or later), but this M2 does not have it")
 
 export {
     -- Types defined here
