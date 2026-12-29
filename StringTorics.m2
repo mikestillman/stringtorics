@@ -60,7 +60,6 @@ export {
     -- These will likely move to another package). ----------------------------
     ---------------------------------------------------------------------------
     "boundedLatticePoints",
-    "latticePointsNormaliz",
     -- options for (some of) these
     "Bound",
     "NodeLimit",
